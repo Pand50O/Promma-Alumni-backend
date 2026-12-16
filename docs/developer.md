@@ -1,0 +1,204 @@
+# Promma Alumni Backend — Developer Guide (`developer.md`)
+
+Guide for setting up, developing, testing, and deploying the **Promma Alumni** Express.js + PostgreSQL backend.
+
+---
+
+## 1. Tech Stack
+
+| Layer | Technology | Purpose |
+| --- | --- | --- |
+| Runtime | Node.js 20 LTS + TypeScript | Type-safe backend runtime |
+| Framework | Express.js | HTTP server & modular routing |
+| Validation | Zod | Request (`body`/`query`/`params`) & `.env` validation |
+| Database | PostgreSQL 16 | Primary relational database |
+| ORM | Prisma | Schema management, migrations, type-safe queries & transactions |
+| Auth | `jsonwebtoken` + `bcryptjs` | Stateless JWT auth (supports shared credentials) + RBAC |
+| File Upload | `multer` | Image upload handling with strict 10 MB size & MIME limits |
+| Security | `helmet`, `cors`, `express-rate-limit` | HTTP security headers, CORS for Next.js, abuse protection |
+| Container | Docker + Docker Compose | Local PostgreSQL + VPS production deployment |
+
+---
+
+## 2. Prerequisites
+
+- **Node.js** `>= 20.x` (`node -v`)
+- **npm** `>= 10.x` (or `pnpm`)
+- **Docker** & **Docker Compose** (`docker compose version`)
+
+---
+
+## 3. Initial Project Setup & Installation Commands
+
+Run these commands inside the `backend/` directory:
+
+### 3.1 Initialize Node.js Project
+```bash
+npm init -y
+```
+
+### 3.2 Install Runtime Dependencies
+```bash
+npm install express zod @prisma/client bcryptjs jsonwebtoken multer cors helmet morgan dotenv express-rate-limit
+```
+
+### 3.3 Install Development & TypeScript Dependencies
+```bash
+npm install -D typescript tsx prisma @types/node @types/express @types/bcryptjs @types/jsonwebtoken @types/multer @types/cors @types/morgan
+```
+
+### 3.4 Initialize TypeScript & Prisma
+```bash
+npx tsc --init
+npx prisma init --datasource-provider postgresql
+```
+
+### 3.5 Recommended `package.json` Scripts
+```json
+{
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:studio": "prisma studio",
+    "db:seed": "tsx prisma/seed.ts"
+  }
+}
+```
+
+---
+
+## 4. Environment Variables (`.env.example`)
+
+Create `.env` from `.env.example` (never commit `.env` to git):
+
+```env
+NODE_ENV=development
+PORT=4000
+
+# PostgreSQL (matches docker-compose.yml)
+DATABASE_URL="postgresql://promma:promma_secret@localhost:5432/promma_alumni?schema=public"
+
+# JWT Auth
+JWT_SECRET="replace-with-a-long-random-secret-at-least-32-chars"
+JWT_EXPIRES_IN="7d"
+
+# CORS (Next.js frontend URL)
+CORS_ORIGIN="http://localhost:3000"
+
+# File Upload
+UPLOAD_DIR="uploads"
+MAX_FILE_SIZE_MB=10
+```
+
+Validate all environment variables at startup using Zod in `src/config/env.ts` so the server fails fast if a required variable is missing.
+
+---
+
+## 5. Docker Setup (Local Dev & VPS Production)
+
+### Local PostgreSQL with Docker Compose
+Start PostgreSQL locally:
+```bash
+docker compose up -d db
+```
+
+Run migrations & seed initial data (Admin account, default tags, initial `about` / `members` / `contacts` pages):
+```bash
+npm run db:migrate
+npm run db:seed
+```
+
+Start the Express dev server with hot-reload:
+```bash
+npm run dev
+```
+
+### Full Stack Container (Backend + PostgreSQL)
+```bash
+docker compose up -d --build
+```
+
+> **Persistent Uploads Volume**: Always mount `./uploads:/app/uploads` in `docker-compose.yml` so uploaded images survive container rebuilds and redeployments on the VPS.
+
+---
+
+## 6. Architecture & Coding Conventions
+
+### Modular Layered Structure
+Every feature lives in `src/modules/<feature>/`:
+
+```text
+src/modules/news/
+├── news.schema.ts      # Zod validation schemas (body, query, params)
+├── news.service.ts     # Business logic + Prisma database access
+├── news.controller.ts  # Parses validated req, calls service, sends standard response
+└── news.routes.ts      # Attaches auth, RBAC, validate middlewares to routes
+```
+
+### Zod Validation Pattern
+Define a single schema per endpoint covering `body`, `query`, and `params`:
+
+```ts
+import { z } from 'zod';
+
+export const createNewsSchema = z.object({
+  body: z.object({
+    title: z.string().min(1).max(200),
+    summary: z.string().max(500).optional(),
+    content: z.string().min(1),
+    coverImageUrl: z.string().url().or(z.string().startsWith('/uploads/')).optional(),
+    tagIds: z.array(z.string().uuid()).default([]),
+    isPublished: z.boolean().default(true),
+  }),
+});
+```
+
+Attach it in routes before the controller:
+```ts
+router.post(
+  '/',
+  authenticate,
+  requireRole('ADMIN'),
+  validate(createNewsSchema),
+  newsController.create
+);
+```
+
+### Error Handling
+- Throw a custom `AppError(statusCode, code, message)` from services for expected domain errors (`NOT_FOUND`, `FORBIDDEN`, `CONFLICT`).
+- Let `error.middleware.ts` catch `ZodError`, `MulterError` (e.g., `LIMIT_FILE_SIZE` -> `413 FILE_TOO_LARGE`), Prisma errors (`P2002` -> `409 CONFLICT`, `P2025` -> `404 NOT_FOUND`), and unexpected `500` errors.
+
+---
+
+## 7. Key Implementation Details
+
+### 7.1 Shared Credentials (`[F-01]`)
+- Users log in with `username` + `password`.
+- Use stateless JWT tokens so multiple people can safely use a shared account simultaneously without kicking each other out.
+- Hash passwords with `bcryptjs` (salt rounds: `10`–`12`).
+
+### 7.2 Real-Time & Concurrency Control (`[F-06]` Polls)
+- Always validate the poll time window (`startsAt <= new Date() <= endsAt`) using the **database/server clock**, never trust client timestamps.
+- Wrap vote creation in `prisma.$transaction(...)` to avoid race conditions.
+- Enforce a database-level partial unique index or composite unique constraint on `(poll_id, user_id)` when `allow_multiple_per_account` is `false`.
+- Return updated vote counts & percentages in the `POST /api/polls/:id/vote` response so the Next.js UI updates immediately.
+
+### 7.3 Image Uploads (Max 10 MB)
+- Configure `multer` with:
+  - `limits: { fileSize: 10 * 1024 * 1024 }` (10 MB)
+  - `fileFilter` allowing only `image/jpeg`, `image/png`, `image/webp`
+  - Randomized filenames (`crypto.randomUUID()` + safe extension) to prevent path traversal and collisions.
+- Serve static files via `app.use('/uploads', express.static(uploadDir))` (or via Nginx in production).
+
+---
+
+## 8. VPS Deployment Checklist
+
+1. **Reverse Proxy**: Put **Nginx** or **Caddy** in front of the Dockerized Express container for HTTPS (Let's Encrypt) and set `client_max_body_size 12M;` so 10 MB image uploads are not blocked by Nginx's default 1 MB limit.
+2. **Environment**: Set `NODE_ENV=production`, a strong `JWT_SECRET`, and the production `CORS_ORIGIN` (your Next.js domain).
+3. **Database Migrations**: Run `docker compose exec api npx prisma migrate deploy` on each release.
+4. **Backups**: Schedule daily `pg_dump` backups of PostgreSQL and sync the `uploads/` volume.
+5. **Health Check**: Expose `GET /api/health` (verifying DB connectivity) for Docker healthchecks and VPS uptime monitoring.

@@ -1,0 +1,182 @@
+# Promma Alumni Backend — AI Agent Context (`llm.md`)
+
+> Read this file first before modifying or adding code in this repository.
+> For full endpoint payloads see [api.md](./api.md). For setup & conventions see [developer.md](./developer.md).
+
+---
+
+## 1. Project Overview
+
+- **Project**: Promma Alumni Website Backend (ชมรมศิษย์เก่าโรงเรียนพรหมานุสรณ์จังหวัดเพชรบุรี)
+- **SRS Version**: v1.4 (14 Dec 2569)
+- **Architecture**: Monolithic REST API (layered modular architecture)
+- **Runtime & Stack**:
+  - **Node.js (v20+)** + **TypeScript**
+  - **Express.js** (HTTP server & routing)
+  - **Zod** (request `body` / `query` / `params` validation + env validation)
+  - **PostgreSQL 16** + **Prisma ORM** (schema, migrations, transactional queries)
+  - **Docker & Docker Compose** (local dev DB + production VPS container)
+  - **Multer** (local disk or S3-compatible image uploads, max **10 MB**)
+  - **JWT (`jsonwebtoken`)** + **`bcryptjs`** (authentication & RBAC)
+
+---
+
+## 2. Core Domain Rules & Edge Cases (DO NOT VIOLATE)
+
+1. **Shared Credentials Allowed (`[F-01]`)**:
+   - Users authenticate with `username` + `password` (email is optional).
+   - Pre-created accounts may be shared across multiple concurrent users.
+   - **Never** invalidate existing sessions/tokens on login; use stateless JWTs (or multi-session refresh tokens).
+2. **Role-Based Access Control (RBAC)**:
+   - Roles: `USER`, `ADMIN`.
+   - Public (unauthenticated) read access is allowed for public pages (`home`, `navbar`, `news`, `activities`, `calendar`, `polls` list, `pages/about`, `pages/members`, `pages/contacts`).
+   - `USER` (authenticated) is required to cast votes (`POST /api/polls/:id/vote`).
+   - `ADMIN` is required for all mutations (except user self-registration & voting), unpublished items, and `/api/admin/*`.
+3. **Poll Voting Concurrency & Time Window (`[F-06]`)**:
+   - Votes are accepted **only** when `isPublished === true` AND `startsAt <= NOW() <= endsAt`.
+   - Always execute vote insertion inside a database transaction (`prisma.$transaction`).
+   - Default poll mode enforces one vote per user (`UNIQUE(poll_id, user_id)`). If a poll has `allowMultiplePerAccount = true` (useful for shared accounts), require `voterName` in the request body instead of rejecting duplicate `user_id`.
+4. **Poll Dashboard Alert Threshold (`[F-06]` + `[F-09]`)**:
+   - Polls optionally define `alertThresholdType` (`COUNT` | `PERCENTAGE` | `null`) and `alertThresholdValue`.
+   - A poll is flagged on `/api/admin/dashboard` when:
+     - `COUNT`: `totalVotes >= alertThresholdValue`
+     - `PERCENTAGE`: highest option share `(maxOptionVotes / totalVotes) * 100 >= alertThresholdValue` (requires `totalVotes > 0`).
+5. **Calendar Unification (`[F-05]`)**:
+   - `GET /api/calendar?start=...&end=...` merges **Activities** and **Polls** overlapping `[start, end]`, returning `startDate`, `endDate`, `color` (from primary tag or default), and `type` (`ACTIVITY` | `POLL`) to support multi-day bars.
+6. **File Uploads (`[F-03]`, `[F-04]`, `[F-06]`, `[F-07]`, `[F-08]`)**:
+   - Strict **10 MB** limit (`10 * 1024 * 1024` bytes).
+   - Allowed MIME types: `image/jpeg`, `image/png`, `image/webp`.
+   - Return standardized URL path (`/uploads/<filename>`).
+7. **Validation & Error Contract**:
+   - Every route MUST validate inputs using Zod middleware (`validate(schema)`).
+   - Never leak stack traces or raw Prisma errors in production; map Prisma errors (`P2002`, `P2025`, etc.) in the global error handler.
+
+---
+
+## 3. Target Directory Structure
+
+```text
+backend/
+├── docs/
+│   ├── llm.md                  # AI agent context (this file)
+│   ├── api.md                  # Human-readable REST API specification
+│   └── developer.md            # Developer setup, architecture & deployment guide
+├── prisma/
+│   ├── schema.prisma           # PostgreSQL data model
+│   ├── migrations/             # Prisma migrations
+│   └── seed.ts                 # Default admin, sample tags, static pages
+├── src/
+│   ├── index.ts                # Entry point (starts HTTP server)
+│   ├── app.ts                  # Express app wiring (middlewares, routes, errors)
+│   ├── config/
+│   │   ├── env.ts              # Zod-validated environment variables
+│   │   └── prisma.ts           # Singleton PrismaClient
+│   ├── middlewares/
+│   │   ├── auth.middleware.ts  # authenticate, optionalAuth, requireRole('ADMIN')
+│   │   ├── validate.middleware.ts # Zod validation wrapper (body/query/params)
+│   │   ├── upload.middleware.ts   # Multer config (10 MB, image MIME filter)
+│   │   └── error.middleware.ts    # AppError + global error handler
+│   ├── modules/
+│   │   ├── auth/               # [F-01] register, login, logout, me
+│   │   ├── home/               # [F-02] summary feed & [F-10] navbar feed
+│   │   ├── banners/            # [F-02] admin banner management
+│   │   ├── news/               # [F-03] news CRUD, search, tag filter
+│   │   ├── activities/         # [F-04] activities CRUD, search, tag filter
+│   │   ├── calendar/           # [F-05] unified calendar feed (activities + polls)
+│   │   ├── polls/              # [F-06] polls CRUD, voting, threshold evaluation
+│   │   ├── tags/               # [F-03/04/05] shared tags with color
+│   │   ├── presets/            # [F-03/04] content preset templates
+│   │   ├── pages/              # [F-07/08] about, members, contacts + committee_members
+│   │   ├── uploads/            # Image upload endpoint (<= 10 MB)
+│   │   └── admin/              # [F-09] dashboard stats, alerts, user management
+│   └── utils/
+│       ├── response.ts         # Standardized { success, data, meta, error } helpers
+│       └── pagination.ts       # Zod pagination schema & offset helper
+├── uploads/                    # Local uploaded images (mounted Docker volume)
+├── Dockerfile
+├── docker-compose.yml
+├── .env.example
+├── package.json
+└── tsconfig.json
+```
+
+Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
+- `<name>.schema.ts` — Zod schemas & inferred TypeScript types
+- `<name>.service.ts` — Business logic & Prisma queries
+- `<name>.controller.ts` — Express request/response handlers
+- `<name>.routes.ts` — Express `Router` binding middlewares + controllers
+
+---
+
+## 4. Database Schema Summary (PostgreSQL / Prisma)
+
+| Table | Key Columns | Purpose / Feature |
+| --- | --- | --- |
+| `users` | `id`, `username` (unique), `password_hash`, `display_name`, `role` (`USER`\|`ADMIN`), `is_active`, `created_at` | `[F-01]`, `[F-09]` |
+| `tags` | `id`, `name`, `slug` (unique), `color` (hex), `scope` (`NEWS`\|`ACTIVITY`\|`BOTH`) | `[F-03]`, `[F-04]`, `[F-05]` |
+| `content_presets` | `id`, `name`, `type` (`NEWS`\|`ACTIVITY`), `template_body`, `created_at` | `[F-03]`, `[F-04]` |
+| `news` | `id`, `title`, `slug` (unique), `summary`, `content`, `cover_image_url`, `is_published`, `published_at`, `author_id` | `[F-03]`, `[F-02]`, `[F-10]` |
+| `news_tags` | `news_id`, `tag_id` (composite PK) | `[F-03]` |
+| `banners` | `id`, `title`, `subtitle`, `image_url`, `link_url`, `news_id` (nullable FK), `display_order`, `is_active` | `[F-02]` |
+| `activities` | `id`, `title`, `slug` (unique), `summary`, `content`, `cover_image_url`, `location`, `start_date`, `end_date`, `is_published`, `author_id` | `[F-04]`, `[F-05]`, `[F-10]` |
+| `activity_tags` | `activity_id`, `tag_id` (composite PK) | `[F-04]`, `[F-05]` |
+| `polls` | `id`, `title`, `description`, `image_url`, `starts_at`, `ends_at`, `is_published`, `allow_multiple_per_account`, `alert_threshold_type`, `alert_threshold_value`, `color`, `author_id` | `[F-05]`, `[F-06]`, `[F-09]` |
+| `poll_options` | `id`, `poll_id`, `label`, `display_order` | `[F-06]` |
+| `poll_votes` | `id`, `poll_id`, `option_id`, `user_id`, `voter_name` (nullable), `created_at` | `[F-06]` |
+| `site_pages` | `slug` (PK: `about`\|`members`\|`contacts`), `title`, `banner_image_url`, `content` (markdown/HTML), `metadata` (JSONB), `updated_at` | `[F-07]`, `[F-08]` |
+| `committee_members` | `id`, `name`, `position`, `generation`, `image_url`, `bio`, `display_order`, `is_active` | `[F-08]` Member Page |
+
+---
+
+## 5. Feature-to-Endpoint Map
+
+| Feature | Base Path | Key Endpoints |
+| --- | --- | --- |
+| `[F-01]` Auth | `/api/auth` | `POST /register`, `POST /login`, `POST /logout`, `GET /me` |
+| `[F-02]` Home & Banners | `/api/home`, `/api/banners` | `GET /api/home`, CRUD `/api/banners` |
+| `[F-03]` News | `/api/news` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
+| `[F-04]` Activities | `/api/activities` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
+| `[F-05]` Calendar | `/api/calendar` | `GET /?start=&end=` |
+| `[F-06]` Polls | `/api/polls` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id`, `POST /:id/vote` |
+| `[F-03/04]` Tags & Presets | `/api/tags`, `/api/presets` | CRUD `/api/tags`, CRUD `/api/presets` |
+| `[F-07/08]` Static Pages | `/api/pages`, `/api/committee-members` | `GET/PATCH /api/pages/:slug`, CRUD `/api/committee-members` |
+| `[F-09]` Admin Dashboard | `/api/admin` | `GET /dashboard`, CRUD `/users` |
+| `[F-10]` Navbar | `/api/navbar` | `GET /api/navbar` |
+| Uploads | `/api/uploads` | `POST /image` (multipart, <= 10 MB) |
+
+---
+
+## 6. Response Envelope Convention
+
+Always return JSON matching this structure:
+
+```json
+// Success
+{
+  "success": true,
+  "data": { ... },
+  "meta": { "page": 1, "limit": 12, "total": 42, "totalPages": 4 }
+}
+
+// Error
+{
+  "success": false,
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Invalid request payload",
+    "details": [{ "path": "title", "message": "Required" }]
+  }
+}
+```
+
+---
+
+## 7. Agent Working Checklist
+
+When implementing or modifying a feature:
+1. Check `docs/api.md` for exact request/response shapes and status codes.
+2. Update `prisma/schema.prisma` if data model changes, then run `npx prisma migrate dev`.
+3. Define Zod schemas first in `<module>.schema.ts`.
+4. Enforce `authenticate` and `requireRole('ADMIN')` on protected routes.
+5. Keep controllers thin — put all Prisma queries and business rules in `<module>.service.ts`.
+6. Update `docs/api.md` and `docs/llm.md` whenever endpoints or schema change.
