@@ -16,7 +16,7 @@
   - **Zod** (request `body` / `query` / `params` validation + env validation)
   - **PostgreSQL 16** + **Prisma ORM** (schema, migrations, transactional queries)
   - **Docker & Docker Compose** (local dev DB + production VPS container)
-  - **Multer** (local disk or S3-compatible image uploads, max **10 MB**)
+  - **Multer** (local disk or S3-compatible image & PDF uploads, max **10 MB**)
   - **JWT (`jsonwebtoken`)** + **`cookie-parser`** + **`bcryptjs`** (HttpOnly cookie authentication & RBAC)
 
 ---
@@ -45,8 +45,11 @@
 5. **Calendar Unification (`[F-05]`)**:
    - `GET /api/calendar?start=...&end=...` merges **Activities** and **Polls** overlapping `[start, end]`, returning `startDate`, `endDate`, `color` (from primary tag or default), and `type` (`ACTIVITY` | `POLL`) to support multi-day bars.
 6. **File Uploads (`[F-03]`, `[F-04]`, `[F-06]`, `[F-07]`, `[F-08]`)**:
-   - Strict **10 MB** limit (`10 * 1024 * 1024` bytes).
-   - Allowed MIME types: `image/jpeg`, `image/png`, `image/webp`.
+   - Strict **10 MB** limit (`10 * 1024 * 1024` bytes) per file.
+   - Allowed MIME types:
+     - Image-only endpoints (`/api/uploads/image`, for covers/banners/polls): `image/jpeg`, `image/png`, `image/webp`.
+     - Attachment endpoint (`/api/uploads/file`, for news & activity attachments): `image/jpeg`, `image/png`, `image/webp`, `application/pdf`.
+   - Store randomized UUID filenames on disk and preserve the original filename (`file_name`) in `news_attachments` / `activity_attachments` for downloads.
    - Return standardized URL path (`/uploads/<filename>`).
 7. **Validation & Error Contract**:
    - Every route MUST validate inputs using Zod middleware (`validate(schema)`).
@@ -117,9 +120,11 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 | `tags` | `id`, `name`, `slug` (unique), `color` (hex), `scope` (`NEWS`\|`ACTIVITY`\|`BOTH`) | `[F-03]`, `[F-04]`, `[F-05]` |
 | `content_presets` | `id`, `name`, `type` (`NEWS`\|`ACTIVITY`), `template_body`, `created_at` | `[F-03]`, `[F-04]` |
 | `news` | `id`, `title`, `slug` (unique), `summary`, `content`, `cover_image_url`, `is_published`, `published_at`, `author_id` | `[F-03]`, `[F-02]`, `[F-10]` |
+| `news_attachments` | `id`, `news_id`, `file_type` (`IMAGE`\|`PDF`), `file_url`, `file_name`, `mime_type`, `file_size`, `display_order` | `[F-03]` Multi-image & PDF |
 | `news_tags` | `news_id`, `tag_id` (composite PK) | `[F-03]` |
 | `banners` | `id`, `title`, `subtitle`, `image_url`, `link_url`, `news_id` (nullable FK), `display_order`, `is_active` | `[F-02]` |
 | `activities` | `id`, `title`, `slug` (unique), `summary`, `content`, `cover_image_url`, `location`, `start_date`, `end_date`, `is_published`, `author_id` | `[F-04]`, `[F-05]`, `[F-10]` |
+| `activity_attachments` | `id`, `activity_id`, `file_type` (`IMAGE`\|`PDF`), `file_url`, `file_name`, `mime_type`, `file_size`, `display_order` | `[F-04]` Multi-image & PDF |
 | `activity_tags` | `activity_id`, `tag_id` (composite PK) | `[F-04]`, `[F-05]` |
 | `polls` | `id`, `title`, `description`, `image_url`, `starts_at`, `ends_at`, `is_published`, `allow_multiple_per_account`, `alert_threshold_type`, `alert_threshold_value`, `color`, `author_id` | `[F-05]`, `[F-06]`, `[F-09]` |
 | `poll_options` | `id`, `poll_id`, `label`, `display_order` | `[F-06]` |
@@ -143,7 +148,7 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 | `[F-07/08]` Static Pages | `/api/pages`, `/api/committee-members` | `GET/PATCH /api/pages/:slug`, CRUD `/api/committee-members` |
 | `[F-09]` Admin Dashboard | `/api/admin` | `GET /dashboard`, CRUD `/users` |
 | `[F-10]` Navbar | `/api/navbar` | `GET /api/navbar` |
-| Uploads | `/api/uploads` | `POST /image` (multipart, <= 10 MB) |
+| Uploads | `/api/uploads` | `POST /image` (images <= 10 MB), `POST /file` (images & PDF <= 10 MB) |
 
 ---
 

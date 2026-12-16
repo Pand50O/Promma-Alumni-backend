@@ -237,6 +237,24 @@ Lightweight summary payload for the Desktop Navbar dropdown/preview (`[F-10]`).
   "summary": "สรุปข่าวสั้นๆ สำหรับแสดงในการ์ด",
   "content": "## รายละเอียดงาน\n...",
   "coverImageUrl": "/uploads/news-cover.jpg",
+  "attachments": [
+    {
+      "fileType": "IMAGE",
+      "fileUrl": "/uploads/1734321000-photo1.webp",
+      "fileName": "photo1.webp",
+      "mimeType": "image/webp",
+      "fileSize": 412000,
+      "displayOrder": 1
+    },
+    {
+      "fileType": "PDF",
+      "fileUrl": "/uploads/1734321001-schedule.pdf",
+      "fileName": "กำหนดการงานคืนสู่เหย้า_2569.pdf",
+      "mimeType": "application/pdf",
+      "fileSize": 1048576,
+      "displayOrder": 2
+    }
+  ],
   "tagIds": ["tag-uuid-1", "tag-uuid-2"],
   "isPublished": true
 }
@@ -261,6 +279,16 @@ Lightweight summary payload for the Desktop Navbar dropdown/preview (`[F-10]`).
   "summary": "กระชับมิตรทุกรุ่น ณ สนามโรงเรียน",
   "content": "รายละเอียดการแต่งกายและเวลาลงทะเบียน...",
   "coverImageUrl": "/uploads/football.jpg",
+  "attachments": [
+    {
+      "fileType": "PDF",
+      "fileUrl": "/uploads/1734322000-rules.pdf",
+      "fileName": "กติกาการแข่งขันฟุตบอล.pdf",
+      "mimeType": "application/pdf",
+      "fileSize": 820000,
+      "displayOrder": 1
+    }
+  ],
   "location": "สนามฟุตบอลโรงเรียนพรหมานุสรณ์",
   "startDate": "2026-12-27T15:00:00.000Z",
   "endDate": "2026-12-27T18:30:00.000Z",
@@ -461,7 +489,7 @@ Powers the structured list of President (ประธาน), Vice President (�
 ## 10. File Uploads (`/api/uploads`)
 
 ### `POST /api/uploads/image` — `ADMIN`
-Uploads an image for News, Activities, Polls, Banners, or Static Pages.
+Uploads an image for Cover Images, Polls, Banners, Committee Members, or Static Pages.
 - **Content-Type**: `multipart/form-data`
 - **Field name**: `file`
 - **Max size**: **10 MB** (`10,485,760` bytes)
@@ -472,10 +500,32 @@ Uploads an image for News, Activities, Polls, Banners, or Static Pages.
 {
   "success": true,
   "data": {
+    "fileType": "IMAGE",
     "url": "/uploads/1734321000-a1b2c3.webp",
-    "filename": "1734321000-a1b2c3.webp",
+    "fileName": "banner.webp",
     "mimeType": "image/webp",
     "size": 524288
+  }
+}
+```
+
+### `POST /api/uploads/file` — `ADMIN`
+Uploads an attachment (Image or PDF) for News (`[F-03]`) or Activities (`[F-04]`).
+- **Content-Type**: `multipart/form-data`
+- **Field name**: `file`
+- **Max size**: **10 MB** (`10,485,760` bytes)
+- **Allowed MIME types**: `image/jpeg`, `image/png`, `image/webp`, `application/pdf`
+
+**Response `201 Created`**
+```json
+{
+  "success": true,
+  "data": {
+    "fileType": "PDF",
+    "url": "/uploads/1734321001-f9e8d7.pdf",
+    "fileName": "กำหนดการงานคืนสู่เหย้า_2569.pdf",
+    "mimeType": "application/pdf",
+    "size": 1048576
   }
 }
 ```

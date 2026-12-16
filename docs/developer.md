@@ -14,7 +14,7 @@ Guide for setting up, developing, testing, and deploying the **Promma Alumni** E
 | Database | PostgreSQL 16 | Primary relational database |
 | ORM | Prisma | Schema management, migrations, type-safe queries & transactions |
 | Auth | `jsonwebtoken` + `cookie-parser` + `bcryptjs` | Stateless JWT in `HttpOnly` cookie (supports shared credentials) + RBAC |
-| File Upload | `multer` | Image upload handling with strict 10 MB size & MIME limits |
+| File Upload | `multer` | Image & PDF upload handling with strict 10 MB size & MIME limits |
 | Security | `helmet`, `cors`, `express-rate-limit` | HTTP security headers, CORS for Next.js, abuse protection |
 | Container | Docker + Docker Compose | Local PostgreSQL + VPS production deployment |
 
@@ -195,12 +195,14 @@ router.post(
 - Enforce a database-level partial unique index or composite unique constraint on `(poll_id, user_id)` when `allow_multiple_per_account` is `false`.
 - Return updated vote counts & percentages in the `POST /api/polls/:id/vote` response so the Next.js UI updates immediately.
 
-### 7.3 Image Uploads (Max 10 MB)
+### 7.3 File Uploads: Images & PDFs (Max 10 MB)
 - Configure `multer` with:
   - `limits: { fileSize: 10 * 1024 * 1024 }` (10 MB)
-  - `fileFilter` allowing only `image/jpeg`, `image/png`, `image/webp`
-  - Randomized filenames (`crypto.randomUUID()` + safe extension) to prevent path traversal and collisions.
-- Serve static files via `app.use('/uploads', express.static(uploadDir))` (or via Nginx in production).
+  - `fileFilter`:
+    - Image-only middleware (`/api/uploads/image`): `image/jpeg`, `image/png`, `image/webp`
+    - Attachment middleware (`/api/uploads/file`): `image/jpeg`, `image/png`, `image/webp`, `application/pdf`
+  - Randomized filenames on disk (`crypto.randomUUID()` + safe extension) to prevent path traversal and collisions, while returning and storing the original `fileName` in `news_attachments` / `activity_attachments` for user-friendly PDF downloads.
+- Serve static files via `app.use('/uploads', express.static(uploadDir))` (or via Nginx in production), with `helmet` keeping `X-Content-Type-Options: nosniff` enabled.
 
 ---
 

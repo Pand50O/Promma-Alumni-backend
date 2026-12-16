@@ -1,8 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -10,4 +8,129 @@ generator client {
 
 datasource db {
   provider = "postgresql"
+}
+
+enum UserRole {
+  USER  @map("user")
+  ADMIN @map("admin")
+
+  @@map("user_role")
+}
+
+enum NewsStatus {
+  DRAFT     @map("draft")
+  PUBLISHED @map("published")
+  ARCHIVED  @map("archived")
+
+  @@map("news_status")
+}
+
+enum TagScope {
+  NEWS     @map("news")
+  ACTIVITY @map("activity")
+  BOTH     @map("both")
+
+  @@map("tag_scope")
+}
+
+enum AttachmentType {
+  IMAGE @map("image")
+  PDF   @map("pdf")
+
+  @@map("attachment_type")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique @db.VarChar(50)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  displayName  String?  @map("display_name") @db.VarChar(100)
+  role         UserRole @default(USER)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  news News[]
+
+  @@map("users")
+}
+
+model News {
+  id            Int        @id @default(autoincrement())
+  title         String     @db.VarChar(200)
+  slug          String     @unique @db.VarChar(220)
+  summary       String?    @db.VarChar(500)
+  body          String     @db.Text
+  coverImageUrl String?    @map("cover_image_url") @db.VarChar(500)
+  status        NewsStatus @default(DRAFT)
+  authorId      Int        @map("author_id")
+  publishedAt   DateTime?  @map("published_at")
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+
+  author      User             @relation(fields: [authorId], references: [id])
+  attachments NewsAttachment[]
+  tags        NewsTag[]
+  banners     Banner[]
+
+  @@index([status, publishedAt])
+  @@index([authorId])
+  @@map("news")
+}
+
+model NewsAttachment {
+  id           Int            @id @default(autoincrement())
+  newsId       Int            @map("news_id")
+  fileType     AttachmentType @map("file_type")
+  fileUrl      String         @map("file_url") @db.VarChar(500)
+  fileName     String         @map("file_name") @db.VarChar(255)
+  mimeType     String         @map("mime_type") @db.VarChar(100)
+  fileSize     Int            @map("file_size")
+  displayOrder Int            @default(0) @map("display_order")
+  createdAt    DateTime       @default(now()) @map("created_at")
+
+  news News @relation(fields: [newsId], references: [id], onDelete: Cascade)
+
+  @@index([newsId])
+  @@map("news_attachments")
+}
+
+model Tag {
+  id    Int      @id @default(autoincrement())
+  name  String   @db.VarChar(50)
+  slug  String   @unique @db.VarChar(60)
+  color String   @default("#1E40AF") @db.VarChar(7)
+  scope TagScope @default(BOTH)
+
+  news NewsTag[]
+
+  @@map("tags")
+}
+
+model NewsTag {
+  newsId Int @map("news_id")
+  tagId  Int @map("tag_id")
+
+  news News @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([newsId, tagId])
+  @@map("news_tags")
+}
+
+model Banner {
+  id           Int      @id @default(autoincrement())
+  title        String   @db.VarChar(200)
+  subtitle     String?  @db.VarChar(300)
+  imageUrl     String   @map("image_url") @db.VarChar(500)
+  linkUrl      String?  @map("link_url") @db.VarChar(500)
+  newsId       Int?     @map("news_id")
+  displayOrder Int      @default(0) @map("display_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  news News? @relation(fields: [newsId], references: [id], onDelete: SetNull)
+
+  @@index([isActive, displayOrder])
+  @@map("banners")
 }
