@@ -17,7 +17,7 @@
   - **PostgreSQL 16** + **Prisma ORM** (schema, migrations, transactional queries)
   - **Docker & Docker Compose** (local dev DB + production VPS container)
   - **Multer** (local disk or S3-compatible image uploads, max **10 MB**)
-  - **JWT (`jsonwebtoken`)** + **`bcryptjs`** (authentication & RBAC)
+  - **JWT (`jsonwebtoken`)** + **`cookie-parser`** + **`bcryptjs`** (HttpOnly cookie authentication & RBAC)
 
 ---
 
@@ -26,7 +26,8 @@
 1. **Shared Credentials Allowed (`[F-01]`)**:
    - Users authenticate with `username` + `password` (email is optional).
    - Pre-created accounts may be shared across multiple concurrent users.
-   - **Never** invalidate existing sessions/tokens on login; use stateless JWTs (or multi-session refresh tokens).
+   - **Never** invalidate existing sessions/tokens on login; issue stateless JWTs stored in an **`HttpOnly` cookie** (`access_token`).
+   - Read tokens from `req.cookies.access_token` via `cookie-parser`; require `cors({ origin: env.CORS_ORIGIN, credentials: true })`.
 2. **Role-Based Access Control (RBAC)**:
    - Roles: `USER`, `ADMIN`.
    - Public (unauthenticated) read access is allowed for public pages (`home`, `navbar`, `news`, `activities`, `calendar`, `polls` list, `pages/about`, `pages/members`, `pages/contacts`).

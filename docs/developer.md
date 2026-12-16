@@ -13,7 +13,7 @@ Guide for setting up, developing, testing, and deploying the **Promma Alumni** E
 | Validation | Zod | Request (`body`/`query`/`params`) & `.env` validation |
 | Database | PostgreSQL 16 | Primary relational database |
 | ORM | Prisma | Schema management, migrations, type-safe queries & transactions |
-| Auth | `jsonwebtoken` + `bcryptjs` | Stateless JWT auth (supports shared credentials) + RBAC |
+| Auth | `jsonwebtoken` + `cookie-parser` + `bcryptjs` | Stateless JWT in `HttpOnly` cookie (supports shared credentials) + RBAC |
 | File Upload | `multer` | Image upload handling with strict 10 MB size & MIME limits |
 | Security | `helmet`, `cors`, `express-rate-limit` | HTTP security headers, CORS for Next.js, abuse protection |
 | Container | Docker + Docker Compose | Local PostgreSQL + VPS production deployment |
@@ -39,12 +39,12 @@ npm init -y
 
 ### 3.2 Install Runtime Dependencies
 ```bash
-npm install express zod @prisma/client bcryptjs jsonwebtoken multer cors helmet morgan dotenv express-rate-limit
+npm install express zod @prisma/client bcryptjs jsonwebtoken cookie-parser multer cors helmet morgan dotenv express-rate-limit
 ```
 
 ### 3.3 Install Development & TypeScript Dependencies
 ```bash
-npm install -D typescript tsx prisma @types/node @types/express @types/bcryptjs @types/jsonwebtoken @types/multer @types/cors @types/morgan
+npm install -D typescript tsx prisma @types/node @types/express @types/bcryptjs @types/jsonwebtoken @types/cookie-parser @types/multer @types/cors @types/morgan
 ```
 
 ### 3.4 Initialize TypeScript & Prisma
@@ -175,10 +175,19 @@ router.post(
 
 ## 7. Key Implementation Details
 
-### 7.1 Shared Credentials (`[F-01]`)
+### 7.1 Authentication & Shared Credentials (`[F-01]`)
 - Users log in with `username` + `password`.
-- Use stateless JWT tokens so multiple people can safely use a shared account simultaneously without kicking each other out.
 - Hash passwords with `bcryptjs` (salt rounds: `10`–`12`).
+- Issue a stateless JWT stored in an **`HttpOnly` cookie** (`access_token`) so multiple people can safely use a shared account simultaneously without kicking each other out, while protecting the token from XSS:
+  ```ts
+  res.cookie('access_token', token, {
+    httpOnly: true,
+    secure: env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+  });
+  ```
+- Register `cookieParser()` in `src/app.ts` and configure `cors({ origin: env.CORS_ORIGIN, credentials: true })` (never use `*` when `credentials: true`).
 
 ### 7.2 Real-Time & Concurrency Control (`[F-06]` Polls)
 - Always validate the poll time window (`startsAt <= new Date() <= endsAt`) using the **database/server clock**, never trust client timestamps.

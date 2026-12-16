@@ -11,9 +11,11 @@ REST API documentation for the **Promma Alumni Website** (ชมรมศิษ�
 ## 1. Conventions
 
 ### Authentication & Roles
-Include the JWT access token in the `Authorization` header:
-```http
-Authorization: Bearer <access_token>
+Authentication uses a **JWT stored in an `HttpOnly` cookie** (`access_token`), set automatically by `/api/auth/login` and `/api/auth/register`.
+
+Frontend (Next.js) requests to protected endpoints must include credentials:
+```ts
+fetch('http://localhost:4000/api/auth/me', { credentials: 'include' });
 ```
 
 | Access Level | Description |
@@ -94,7 +96,7 @@ Register a new `USER` account.
 - `password`: string, min 6 chars
 - `displayName`: optional string, max 100 chars
 
-**Response `201 Created`**
+**Response `201 Created`** *(sets `HttpOnly` cookie `access_token`)*
 ```json
 {
   "success": true,
@@ -104,8 +106,7 @@ Register a new `USER` account.
       "username": "alumni_65",
       "displayName": "Somchai Promma",
       "role": "USER"
-    },
-    "accessToken": "<jwt>"
+    }
   }
 }
 ```
@@ -121,7 +122,7 @@ Sign in with `username` and `password`. Supports shared credentials across concu
 }
 ```
 
-**Response `200 OK`**
+**Response `200 OK`** *(sets `HttpOnly` cookie `access_token`)*
 ```json
 {
   "success": true,
@@ -131,8 +132,7 @@ Sign in with `username` and `password`. Supports shared credentials across concu
       "username": "alumni_shared",
       "displayName": "Alumni Guest",
       "role": "USER"
-    },
-    "accessToken": "<jwt>"
+    }
   }
 }
 ```
@@ -141,7 +141,7 @@ Sign in with `username` and `password`. Supports shared credentials across concu
 Returns the currently authenticated user profile and role (used by `[F-10]` Navbar to display Admin status & Dashboard button).
 
 ### `POST /api/auth/logout` — `USER`
-Clears auth cookie (if cookie mode is enabled) and returns `{ "success": true, "data": { "loggedOut": true } }`.
+Clears the `access_token` `HttpOnly` cookie and returns `{ "success": true, "data": { "loggedOut": true } }`.
 
 ---
 
