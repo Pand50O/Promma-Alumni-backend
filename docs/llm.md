@@ -16,7 +16,8 @@
   - **Zod** (request `body` / `query` / `params` validation + env validation)
   - **PostgreSQL 16** + **Prisma ORM** (schema, migrations, transactional queries)
   - **Docker & Docker Compose** (local dev DB + production VPS container)
-  - **Multer** (local disk or S3-compatible image & PDF uploads, max **10 MB**)
+  - **Multer** (local disk or S3-compatible image & PDF uploads, max **10 MB**, auto-saved to `media_assets`)
+  - **OpenAPI 3.1.0 (`zod-openapi`)** + **Scalar (`@scalar/express-api-reference`)** (`/openapi.json` & `/docs`)
   - **JWT (`jsonwebtoken`)** + **`cookie-parser`** + **`bcryptjs`** (HttpOnly cookie authentication & RBAC)
 
 ---
@@ -120,10 +121,12 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 | `users` | `id`, `username` (unique), `password_hash`, `display_name`, `role` (`USER`\|`ADMIN`), `is_active`, `created_at` | `[F-01]`, `[F-09]` |
 | `tags` | `id`, `name`, `slug` (unique), `color` (hex), `scope` (`NEWS`\|`ACTIVITY`\|`BOTH`) | `[F-03]`, `[F-04]`, `[F-05]` |
 | `content_presets` | `id`, `name`, `type` (`NEWS`\|`ACTIVITY`), `template_body`, `created_at` | `[F-03]`, `[F-04]` |
-| `news` | `id`, `title`, `slug` (unique), `summary`, `content`, `cover_image_url`, `is_published`, `published_at`, `author_id` | `[F-03]`, `[F-02]`, `[F-10]` |
+| `news` | `id`, `title`, `slug` (unique), `summary`, `body`, `cover_image_url`, `status` (`DRAFT`\|`PUBLISHED`\|`SCHEDULED`), `published_at`, `author_id` | `[F-03]`, `[F-02]`, `[F-10]` |
+| `media_assets` | `id`, `title` (e.g. `คืนสู่เหย้า#1`), `file_type` (`IMAGE`\|`PDF`), `file_url`, `original_file_name`, `mime_type`, `file_size`, `news_id`, `sequence_no`, `uploaded_by_id` | Media Library & Uploads |
 | `news_attachments` | `id`, `news_id`, `file_type` (`IMAGE`\|`PDF`), `file_url`, `file_name`, `mime_type`, `file_size`, `display_order` | `[F-03]` Multi-image & PDF |
 | `news_tags` | `news_id`, `tag_id` (composite PK) | `[F-03]` |
-| `banners` | `id`, `title`, `subtitle`, `image_url`, `link_url`, `news_id` (nullable FK), `display_order`, `is_active` | `[F-02]` |
+| `banners` | `id`, `title`, `subtitle`, `media_id` (FK -> `media_assets`), `link_url`, `news_id` (nullable FK), `display_order` (`1, 2, ...`), `is_active` | `[F-02]` |
+| `featured_news` | `id`, `news_id` (unique FK -> `news`), `display_order` (`1` = PRIMARY, `2+` = SECONDARY `#1, #2, ...`) | `[F-02]` |
 | `activities` | `id`, `title`, `slug` (unique), `summary`, `content`, `cover_image_url`, `location`, `start_date`, `end_date`, `is_published`, `author_id` | `[F-04]`, `[F-05]`, `[F-10]` |
 | `activity_attachments` | `id`, `activity_id`, `file_type` (`IMAGE`\|`PDF`), `file_url`, `file_name`, `mime_type`, `file_size`, `display_order` | `[F-04]` Multi-image & PDF |
 | `activity_tags` | `activity_id`, `tag_id` (composite PK) | `[F-04]`, `[F-05]` |
@@ -140,8 +143,10 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 | Feature | Base Path | Key Endpoints |
 | --- | --- | --- |
 | `[F-01]` Auth | `/api/auth` | `POST /login`, `POST /logout`, `GET /me` (no public register; Admin adds users via `/api/admin/users`) |
-| `[F-02]` Home & Banners | `/api/home`, `/api/banners` | `GET /api/home`, CRUD `/api/banners` |
-| `[F-03]` News | `/api/news` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
+| `[F-02]` Banners | `/api/banners` | `GET /`, `POST /`, `PATCH /reorder`, `PATCH /:id`, `DELETE /:id` (picks `mediaId` from Media Library) |
+| `[F-02]` Featured News | `/api/featured-news` | `GET /`, `GET /available` (excludes already featured), `POST /`, `PATCH /reorder`, `DELETE /:id` |
+| `[F-03]` News | `/api/news` | `GET /` (`?excludeFeatured=true`), `GET /:idOrSlug`, `POST /`, `PATCH /:id`, `DELETE /:id` |
+| Media Library | `/api/media` | `GET /`, `PATCH /:id`, `DELETE /:id` (Admin only) |
 | `[F-04]` Activities | `/api/activities` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | `[F-05]` Calendar | `/api/calendar` | `GET /?start=&end=` |
 | `[F-06]` Polls | `/api/polls` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id`, `POST /:id/vote` |

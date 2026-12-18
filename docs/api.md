@@ -164,11 +164,14 @@ Lightweight summary payload for the Desktop Navbar dropdown/preview (`[F-10]`).
 ```
 
 ### Banners Management (`/api/banners`)
+Banners pick an `IMAGE` asset from the **Media Library (`media_assets`)** and are ordered `1, 2, 3, ...`.
+
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/banners` | `Public` | List active banners ordered by `displayOrder` (`?includeInactive=true` for Admin) |
-| `POST` | `/api/banners` | `ADMIN` | Create banner (can link an existing `newsId` to feature news) |
-| `PATCH` | `/api/banners/:id` | `ADMIN` | Update banner fields, order, or `isActive` |
+| `GET` | `/api/banners` | `Public` | List active banners ordered by `displayOrder` (`?includeInactive=true` for Admin), includes `media` object |
+| `POST` | `/api/banners` | `ADMIN` | Create banner referencing `mediaId` (must be `IMAGE`) and optional `newsId` |
+| `PATCH` | `/api/banners/reorder` | `ADMIN` | Reorder banners into `1, 2, 3, ...` (`{ orderedIds: number[] }`) |
+| `PATCH` | `/api/banners/:id` | `ADMIN` | Update banner fields, `mediaId`, `displayOrder`, or `isActive` |
 | `DELETE` | `/api/banners/:id` | `ADMIN` | Delete banner |
 
 **`POST /api/banners` Body**
@@ -176,13 +179,24 @@ Lightweight summary payload for the Desktop Navbar dropdown/preview (`[F-10]`).
 {
   "title": "ข่าวเด่นประจำเดือน",
   "subtitle": "รายละเอียดสั้นๆ",
-  "imageUrl": "/uploads/banner-1.jpg",
+  "mediaId": 1,
   "linkUrl": "/news/important-news",
-  "newsId": "optional-news-uuid",
+  "newsId": 5,
   "displayOrder": 1,
   "isActive": true
 }
 ```
+
+### Featured News on Home Page (`/api/featured-news`)
+Selects published news items to highlight on the Home Page (`displayOrder = 1` is `PRIMARY` / ข่าวเด่นหลัก, `displayOrder >= 2` are `SECONDARY` / ข่าวรอง `#1, #2, ...`). Duplicate selection is blocked at DB level (`UNIQUE(news_id)`).
+
+| Method | Path | Access | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/featured-news` | `Public` | List featured news ordered `1..N` with computed `slotType` (`PRIMARY`\|`SECONDARY`) & `secondaryRank` |
+| `GET` | `/api/featured-news/available` | `ADMIN` | List published/scheduled news **not yet selected** as featured (`?q=`, `?page=`, `?limit=`) |
+| `POST` | `/api/featured-news` | `ADMIN` | Add `{ newsId, displayOrder? }` to featured list (`409 CONFLICT` if already selected) |
+| `PATCH` | `/api/featured-news/reorder` | `ADMIN` | Reorder `{ orderedIds: number[] }` (index `0` becomes `PRIMARY`) |
+| `DELETE` | `/api/featured-news/:id` | `ADMIN` | Remove from featured list and automatically re-compact remaining orders to `1..N` |
 
 ---
 
@@ -197,9 +211,11 @@ Lightweight summary payload for the Desktop Navbar dropdown/preview (`[F-10]`).
 | `DELETE` | `/api/news/:id` | `ADMIN` | Delete news article |
 
 **`GET /api/news` Query Parameters**
-- `q`: Search in `title`, `summary`, `content`
+- `q`: Search in `title`, `summary`, `body`
 - `tags`: Comma-separated tag IDs or slugs (e.g., `?tags=announcement,reunion`)
-- `page`, `limit`, `sortBy`, `order`
+- `status`: `DRAFT` | `PUBLISHED` | `SCHEDULED` (Admin with `includeUnpublished=true`)
+- `excludeFeatured`: `true` — excludes news already selected in `featured_news`
+- `page`, `limit`, `order`
 - `includeUnpublished`: `true` (Admin only)
 
 **`POST /api/news` Body**
@@ -207,8 +223,10 @@ Lightweight summary payload for the Desktop Navbar dropdown/preview (`[F-10]`).
 {
   "title": "ประกาศจัดงานคืนสู่เหย้าประจำปี",
   "summary": "สรุปข่าวสั้นๆ สำหรับแสดงในการ์ด",
-  "content": "## รายละเอียดงาน\n...",
+  "body": "<h2>รายละเอียดงาน</h2><p>...</p>",
   "coverImageUrl": "/uploads/news-cover.jpg",
+  "status": "PUBLISHED",
+  "publishedAt": "2026-12-20T09:00:00.000Z",
   "attachments": [
     {
       "fileType": "IMAGE",
@@ -227,10 +245,13 @@ Lightweight summary payload for the Desktop Navbar dropdown/preview (`[F-10]`).
       "displayOrder": 2
     }
   ],
-  "tagIds": ["tag-uuid-1", "tag-uuid-2"],
-  "isPublished": true
+  "tagIds": [1, 2]
 }
 ```
+> **News Status Rules**:
+> - `DRAFT` (ฉบับร่าง) — visible only to Admins.
+> - `PUBLISHED` (เผยแพร่แล้ว) — visible immediately to everyone.
+> - `SCHEDULED` (ตั้งเวลาเผยแพร่) — requires `publishedAt`; becomes publicly visible automatically once `publishedAt <= NOW()`.
 
 ---
 
@@ -458,12 +479,14 @@ Powers the structured list of President (ประธาน), Vice President (�
 
 ---
 
-## 10. File Uploads (`/api/uploads`)
+## 10. File Uploads (`/api/uploads`) & Media Library (`/api/media`)
+
+Uploading a file automatically saves a record in `media_assets`. If `newsId` or `newsTitle` is provided as a multipart form field, the asset is automatically named `<newsTitle>#1`, `<newsTitle>#2`, etc.
 
 ### `POST /api/uploads/image` — `ADMIN`
 Uploads an image for Cover Images, Polls, Banners, Committee Members, or Static Pages.
 - **Content-Type**: `multipart/form-data`
-- **Field name**: `file`
+- **Fields**: `file` (required), `newsId` (optional), `newsTitle` (optional)
 - **Max size**: **10 MB** (`10,485,760` bytes)
 - **Allowed MIME types**: `image/jpeg`, `image/png`, `image/webp`
 
@@ -472,6 +495,9 @@ Uploads an image for Cover Images, Polls, Banners, Committee Members, or Static 
 {
   "success": true,
   "data": {
+    "id": 1,
+    "title": "คืนสู่เหย้า#1",
+    "sequenceNo": 1,
     "fileType": "IMAGE",
     "url": "/uploads/1734321000-a1b2c3.webp",
     "fileName": "banner.webp",
@@ -484,23 +510,16 @@ Uploads an image for Cover Images, Polls, Banners, Committee Members, or Static 
 ### `POST /api/uploads/file` — `ADMIN`
 Uploads an attachment (Image or PDF) for News (`[F-03]`) or Activities (`[F-04]`).
 - **Content-Type**: `multipart/form-data`
-- **Field name**: `file`
+- **Fields**: `file` (required), `newsId` (optional), `newsTitle` (optional)
 - **Max size**: **10 MB** (`10,485,760` bytes)
 - **Allowed MIME types**: `image/jpeg`, `image/png`, `image/webp`, `application/pdf`
 
-**Response `201 Created`**
-```json
-{
-  "success": true,
-  "data": {
-    "fileType": "PDF",
-    "url": "/uploads/1734321001-f9e8d7.pdf",
-    "fileName": "กำหนดการงานคืนสู่เหย้า_2569.pdf",
-    "mimeType": "application/pdf",
-    "size": 1048576
-  }
-}
-```
+### Media Library (`/api/media`) — `ADMIN`
+| Method | Path | Access | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/media` | `ADMIN` | List uploaded images & PDFs (`?q=`, `?fileType=IMAGE\|PDF`, `?newsId=`, pagination) |
+| `PATCH` | `/api/media/:id` | `ADMIN` | Rename media asset `title` |
+| `DELETE` | `/api/media/:id` | `ADMIN` | Delete media asset (`409 CONFLICT` if currently used by a Banner) |
 
 ---
 

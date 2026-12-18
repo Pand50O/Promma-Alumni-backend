@@ -12,7 +12,8 @@ Guide for setting up, developing, testing, and deploying the **Promma Alumni** E
 | Framework | Express.js | HTTP server & modular routing |
 | Validation | Zod | Request (`body`/`query`/`params`) & `.env` validation |
 | Database | PostgreSQL 16 | Primary relational database |
-| ORM | Prisma | Schema management, migrations, type-safe queries & transactions |
+| ORM | Prisma 7 + `@prisma/adapter-pg` + `pg` | Schema management, migrations, type-safe queries & transactions |
+| API Docs | `zod-openapi` + `@scalar/express-api-reference` | Auto-generated OpenAPI 3.1.0 (`/openapi.json`) & Interactive Scalar UI (`/docs`) |
 | Auth | `jsonwebtoken` + `cookie-parser` + `bcryptjs` | Stateless JWT in `HttpOnly` cookie (supports shared credentials) + RBAC |
 | File Upload | `multer` | Image & PDF upload handling with strict 10 MB size & MIME limits |
 | Security | `helmet`, `cors`, `express-rate-limit` | HTTP security headers, CORS for Next.js, abuse protection |
@@ -39,12 +40,12 @@ npm init -y
 
 ### 3.2 Install Runtime Dependencies
 ```bash
-npm install express zod @prisma/client bcryptjs jsonwebtoken cookie-parser multer cors helmet morgan dotenv express-rate-limit
+npm install express zod @prisma/client @prisma/adapter-pg pg bcryptjs jsonwebtoken cookie-parser multer cors helmet morgan dotenv express-rate-limit zod-openapi @scalar/express-api-reference
 ```
 
 ### 3.3 Install Development & TypeScript Dependencies
 ```bash
-npm install -D typescript tsx prisma @types/node @types/express @types/bcryptjs @types/jsonwebtoken @types/cookie-parser @types/multer @types/cors @types/morgan
+npm install -D typescript tsx prisma @types/node @types/express @types/pg @types/bcryptjs @types/jsonwebtoken @types/cookie-parser @types/multer @types/cors @types/morgan
 ```
 
 ### 3.4 Initialize TypeScript & Prisma
@@ -57,16 +58,28 @@ npx prisma init --datasource-provider postgresql
 ```json
 {
   "scripts": {
+    "test": "tsx --test tests/api.test.ts",
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
-    "start": "node dist/index.js",
+    "start": "node dist/src/index.js",
+    "typecheck": "tsc --noEmit",
+    "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:studio": "prisma studio",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:push": "prisma db push",
+    "db:seed": "tsx prisma/seed.ts",
+    "db:studio": "prisma studio"
   }
 }
 ```
+
+### 3.6 Running API Tests & Viewing Interactive Docs
+- **Interactive API Docs (Scalar)**: `http://localhost:4000/docs`
+- **OpenAPI 3.1.0 JSON Spec**: `http://localhost:4000/openapi.json`
+- **Run E2E API Tests** (requires local Docker PostgreSQL running + `npm run db:seed`):
+  ```bash
+  npm test
+  ```
 
 ---
 
