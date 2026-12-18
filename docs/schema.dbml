@@ -1,4 +1,4 @@
-// Promma Alumni — Users & News Schema (with Images & PDF support)
+// Promma Alumni — Users, Media Library, News, Featured News & Banners Schema
 // Paste into https://dbdiagram.io to visualize the ER diagram.
 
 Enum user_role {
@@ -7,9 +7,9 @@ Enum user_role {
 }
 
 Enum news_status {
-  draft
-  published
-  archived
+  draft       [note: 'ฉบับร่าง']
+  published   [note: 'เผยแพร่แล้ว']
+  scheduled   [note: 'ตั้งเวลาเผยแพร่']
 }
 
 Enum tag_scope {
@@ -39,23 +39,37 @@ Table news {
   title varchar(200) [not null]
   slug varchar(220) [unique, not null]
   summary varchar(500) [note: 'ข้อความสรุปสั้นๆ สำหรับหน้า Home [F-02]']
-  body text [not null, note: 'เนื้อหาข่าวเต็ม']
+  body text [not null, note: 'เนื้อหาข่าวเต็ม (HTML จาก Tiptap)']
   cover_image_url varchar(500) [note: 'รูปปกข่าว (URL/path)']
   status news_status [not null, default: 'draft']
   author_id integer [not null]
-  published_at timestamp
+  published_at timestamp [note: 'วันเวลาที่เผยแพร่ (จำเป็นเมื่อ status = scheduled)']
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp [not null, default: `now()`]
+}
+
+Table media_assets {
+  id integer [pk, increment]
+  title varchar(255) [not null, note: 'ชื่อในคลังภาพ เช่น คืนสู่เหย้า#1, คืนสู่เหย้า#2']
+  file_type attachment_type [not null, note: 'image หรือ pdf']
+  file_url varchar(500) [not null, note: 'URL/path บนเซิร์ฟเวอร์ เช่น /uploads/xxx.webp']
+  original_file_name varchar(255) [not null, note: 'ชื่อไฟล์เดิมตอนอัปโหลด']
+  mime_type varchar(100) [not null]
+  file_size integer [not null, note: 'ขนาดไฟล์หน่วย bytes (<= 10 MB)']
+  news_id integer [note: 'nullable: ข่าวต้นทางที่อัปโหลดรูปนี้ (ใช้นับเลข #1, #2)']
+  sequence_no integer [note: 'ลำดับรูปของข่าวนั้น เช่น 1, 2, 3']
+  uploaded_by_id integer [note: 'Admin ที่อัปโหลด']
+  created_at timestamp [not null, default: `now()`]
 }
 
 Table news_attachments {
   id integer [pk, increment]
   news_id integer [not null]
   file_type attachment_type [not null, note: 'image หรือ pdf']
-  file_url varchar(500) [not null, note: 'URL/path ของไฟล์ที่อัปโหลด']
-  file_name varchar(255) [not null, note: 'ชื่อไฟล์เดิม เช่น กำหนดการ.pdf เพื่อแสดงตอนดาวน์โหลด']
-  mime_type varchar(100) [not null, note: 'เช่น image/jpeg, image/png, application/pdf']
-  file_size integer [not null, note: 'ขนาดไฟล์หน่วย bytes (<= 10 MB)']
+  file_url varchar(500) [not null]
+  file_name varchar(255) [not null]
+  mime_type varchar(100) [not null]
+  file_size integer [not null]
   display_order integer [not null, default: 0]
   created_at timestamp [not null, default: `now()`]
 }
@@ -81,17 +95,30 @@ Table banners {
   id integer [pk, increment]
   title varchar(200) [not null]
   subtitle varchar(300)
-  image_url varchar(500) [not null]
+  media_id integer [not null, note: 'เลือกรูปจากคลังภาพ (media_assets)']
   link_url varchar(500)
-  news_id integer [note: 'nullable: ผูกกับข่าวเด่นที่ Admin เลือกขึ้นหน้าแรก [F-02]']
-  display_order integer [not null, default: 0]
+  news_id integer [note: 'nullable: ลิงก์ไปยังข่าวที่เกี่ยวข้อง']
+  display_order integer [not null, default: 1, note: 'ลำดับการแสดงผล 1, 2, 3, ...']
   is_active boolean [not null, default: true]
   created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+Table featured_news {
+  id integer [pk, increment]
+  news_id integer [unique, not null, note: 'unique: ห้ามเลือกข่าวเดิมซ้ำ']
+  display_order integer [not null, note: '1 = ข่าวเด่นหลัก, 2 = ข่าวรอง #1, 3 = ข่าวรอง #2, ...']
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
 }
 
 // Relationships
 Ref: news.author_id > users.id
+Ref: media_assets.news_id > news.id [delete: set null]
+Ref: media_assets.uploaded_by_id > users.id [delete: set null]
 Ref: news_attachments.news_id > news.id [delete: cascade]
 Ref: news_tags.news_id > news.id [delete: cascade]
 Ref: news_tags.tag_id > tags.id [delete: cascade]
+Ref: banners.media_id > media_assets.id [delete: restrict]
 Ref: banners.news_id > news.id [delete: set null]
+Ref: featured_news.news_id - news.id [delete: cascade]

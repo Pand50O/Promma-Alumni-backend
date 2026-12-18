@@ -11,7 +11,7 @@ REST API documentation for the **Promma Alumni Website** (ชมรมศิษ�
 ## 1. Conventions
 
 ### Authentication & Roles
-Authentication uses a **JWT stored in an `HttpOnly` cookie** (`access_token`), set automatically by `/api/auth/login` and `/api/auth/register`.
+Authentication uses a **JWT stored in an `HttpOnly` cookie** (`access_token`), set automatically by `/api/auth/login`. Public self-registration is disabled — only Admins create user accounts (via `POST /api/admin/users` or database seeding).
 
 Frontend (Next.js) requests to protected endpoints must include credentials:
 ```ts
@@ -81,35 +81,7 @@ Most list endpoints (`news`, `activities`, `polls`, `admin/users`) support:
 
 ## 2. `[F-01]` Authentication (`/api/auth`)
 
-### `POST /api/auth/register` — `Public`
-Register a new `USER` account.
-
-**Request Body**
-```json
-{
-  "username": "alumni_65",
-  "password": "securePassword123",
-  "displayName": "Somchai Promma"
-}
-```
-- `username`: string, 3–50 chars, alphanumeric + `_` / `-`
-- `password`: string, min 6 chars
-- `displayName`: optional string, max 100 chars
-
-**Response `201 Created`** *(sets `HttpOnly` cookie `access_token`)*
-```json
-{
-  "success": true,
-  "data": {
-    "user": {
-      "id": "uuid",
-      "username": "alumni_65",
-      "displayName": "Somchai Promma",
-      "role": "USER"
-    }
-  }
-}
-```
+> **Note**: Public registration is disabled. Only Admins can create accounts via `POST /api/admin/users` (or database seed).
 
 ### `POST /api/auth/login` — `Public`
 Sign in with `username` and `password`. Supports shared credentials across concurrent sessions.

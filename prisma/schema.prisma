@@ -20,7 +20,7 @@ enum UserRole {
 enum NewsStatus {
   DRAFT     @map("draft")
   PUBLISHED @map("published")
-  ARCHIVED  @map("archived")
+  SCHEDULED @map("scheduled")
 
   @@map("news_status")
 }
@@ -50,7 +50,8 @@ model User {
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  news News[]
+  news        News[]
+  mediaAssets MediaAsset[]
 
   @@map("users")
 }
@@ -68,14 +69,38 @@ model News {
   createdAt     DateTime   @default(now()) @map("created_at")
   updatedAt     DateTime   @updatedAt @map("updated_at")
 
-  author      User             @relation(fields: [authorId], references: [id])
-  attachments NewsAttachment[]
-  tags        NewsTag[]
-  banners     Banner[]
+  author       User             @relation(fields: [authorId], references: [id])
+  attachments  NewsAttachment[]
+  mediaAssets  MediaAsset[]
+  tags         NewsTag[]
+  banners      Banner[]
+  featuredNews FeaturedNews?
 
   @@index([status, publishedAt])
   @@index([authorId])
   @@map("news")
+}
+
+model MediaAsset {
+  id               Int            @id @default(autoincrement())
+  title            String         @db.VarChar(255)
+  fileType         AttachmentType @map("file_type")
+  fileUrl          String         @map("file_url") @db.VarChar(500)
+  originalFileName String         @map("original_file_name") @db.VarChar(255)
+  mimeType         String         @map("mime_type") @db.VarChar(100)
+  fileSize         Int            @map("file_size")
+  newsId           Int?           @map("news_id")
+  sequenceNo       Int?           @map("sequence_no")
+  uploadedById     Int?           @map("uploaded_by_id")
+  createdAt        DateTime       @default(now()) @map("created_at")
+
+  news       News?    @relation(fields: [newsId], references: [id], onDelete: SetNull)
+  uploadedBy User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  banners    Banner[]
+
+  @@index([fileType, createdAt])
+  @@index([newsId])
+  @@map("media_assets")
 }
 
 model NewsAttachment {
@@ -122,15 +147,30 @@ model Banner {
   id           Int      @id @default(autoincrement())
   title        String   @db.VarChar(200)
   subtitle     String?  @db.VarChar(300)
-  imageUrl     String   @map("image_url") @db.VarChar(500)
+  mediaId      Int      @map("media_id")
   linkUrl      String?  @map("link_url") @db.VarChar(500)
   newsId       Int?     @map("news_id")
-  displayOrder Int      @default(0) @map("display_order")
+  displayOrder Int      @default(1) @map("display_order")
   isActive     Boolean  @default(true) @map("is_active")
   createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
-  news News? @relation(fields: [newsId], references: [id], onDelete: SetNull)
+  media MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  news  News?      @relation(fields: [newsId], references: [id], onDelete: SetNull)
 
   @@index([isActive, displayOrder])
   @@map("banners")
+}
+
+model FeaturedNews {
+  id           Int      @id @default(autoincrement())
+  newsId       Int      @unique @map("news_id")
+  displayOrder Int      @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  news News @relation(fields: [newsId], references: [id], onDelete: Cascade)
+
+  @@index([displayOrder])
+  @@map("featured_news")
 }

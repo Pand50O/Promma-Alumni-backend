@@ -23,7 +23,8 @@
 
 ## 2. Core Domain Rules & Edge Cases (DO NOT VIOLATE)
 
-1. **Shared Credentials Allowed (`[F-01]`)**:
+1. **Admin-Provisioned & Shared Credentials (`[F-01]`)**:
+   - **No public self-registration** (`POST /api/auth/register` is disabled). Accounts are created only by Admins via `POST /api/admin/users` (or `prisma/seed.ts` / database).
    - Users authenticate with `username` + `password` (email is optional).
    - Pre-created accounts may be shared across multiple concurrent users.
    - **Never** invalidate existing sessions/tokens on login; issue stateless JWTs stored in an **`HttpOnly` cookie** (`access_token`).
@@ -138,7 +139,7 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 
 | Feature | Base Path | Key Endpoints |
 | --- | --- | --- |
-| `[F-01]` Auth | `/api/auth` | `POST /register`, `POST /login`, `POST /logout`, `GET /me` |
+| `[F-01]` Auth | `/api/auth` | `POST /login`, `POST /logout`, `GET /me` (no public register; Admin adds users via `/api/admin/users`) |
 | `[F-02]` Home & Banners | `/api/home`, `/api/banners` | `GET /api/home`, CRUD `/api/banners` |
 | `[F-03]` News | `/api/news` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | `[F-04]` Activities | `/api/activities` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
