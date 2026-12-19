@@ -94,6 +94,7 @@ backend/
 │   │   ├── presets/            # [F-03/04] content preset templates
 │   │   ├── pages/              # [F-07/08] about, members, contacts + committee_members
 │   │   ├── uploads/            # Image upload endpoint (<= 10 MB)
+│   │   ├── committee-members/  # [F-08] committee list (implemented)
 │   │   └── admin/              # [F-09] dashboard stats, alerts, user management
 │   └── utils/
 │       ├── response.ts         # Standardized { success, data, meta, error } helpers

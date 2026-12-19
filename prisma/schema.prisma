@@ -192,3 +192,19 @@ model Popup {
   @@index([isActive, displayOrder])
   @@map("popups")
 }
+
+model CommitteeMember {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(100)
+  position     String   @db.VarChar(100)
+  generation   String?  @db.VarChar(100)
+  imageUrl     String?  @map("image_url") @db.VarChar(500)
+  bio          String?  @db.Text
+  displayOrder Int      @default(1) @map("display_order")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  @@index([isActive, displayOrder])
+  @@map("committee_members")
+}

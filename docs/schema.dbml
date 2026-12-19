@@ -124,6 +124,19 @@ Table popups {
   updated_at timestamp [not null, default: `now()`]
 }
 
+Table committee_members {
+  id integer [pk, increment]
+  name varchar(100) [not null]
+  position varchar(100) [not null]
+  generation varchar(100)
+  image_url varchar(500)
+  bio text
+  display_order integer [not null, default: 1]
+  is_active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
 // Relationships
 Ref: news.author_id > users.id
 Ref: media_assets.news_id > news.id [delete: set null]

@@ -19,7 +19,7 @@ cp .env.example .env
 # 3. เปิด PostgreSQL ใน Docker (โหลด image postgres:16-alpine ให้อัตโนมัติ)
 docker compose up -d
 
-# 4. ลง dependencies + สร้าง Prisma Client + สร้างตาราง + สร้างบัญชี admin/alumni เริ่มต้น
+# 4. ลง dependencies + สร้าง Prisma Client + สร้างตาราง + สร้างบัญชี admin/alumni และรายชื่อคณะกรรมการเริ่มต้น (ใส่เฉพาะตอนตารางว่าง)
 npm install
 npm run db:generate
 npm run db:push

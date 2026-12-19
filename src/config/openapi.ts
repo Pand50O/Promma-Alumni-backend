@@ -17,6 +17,12 @@ import {
   updateBannerSchema,
 } from '../modules/banners/banners.schema';
 import {
+  committeeMemberIdParamSchema,
+  createCommitteeMemberSchema,
+  listCommitteeMembersSchema,
+  updateCommitteeMemberSchema,
+} from '../modules/committee-members/committee-members.schema';
+import {
   addFeaturedNewsSchema,
   availableFeaturedNewsSchema,
   featuredNewsIdParamSchema,
@@ -113,6 +119,7 @@ export const openApiDocument = createDocument({
     { name: 'Tags', description: '[F-03/04] News & Activity category tags' },
     { name: 'Banners', description: '[F-02] Home Page banners selected from Media Library (ordered 1, 2, ...)' },
     { name: 'Popups', description: '[F-02] Home Page welcome popup slides selected from Media Library (ordered 1, 2, ...)' },
+    { name: 'Committee Members', description: '[F-08] Member Page committee list' },
     { name: 'Featured News', description: '[F-02] Home Page primary & secondary featured news' },
     { name: 'News', description: '[F-03] News articles (DRAFT / PUBLISHED / SCHEDULED) with tags & PDF attachments' },
   ],
@@ -478,6 +485,46 @@ export const openApiDocument = createDocument({
         security: cookieAuthSecurity,
         requestParams: { path: popupIdParamSchema.shape.params },
         responses: { '200': { description: 'Popup deleted' } },
+      },
+    },
+
+    // --- Committee Members ---
+    '/api/committee-members': {
+      get: {
+        tags: ['Committee Members'],
+        summary: 'List active committee members ordered by displayOrder',
+        requestParams: { query: listCommitteeMembersSchema.shape.query },
+        responses: { '200': { description: 'Ordered list of committee members' } },
+      },
+      post: {
+        tags: ['Committee Members'],
+        summary: 'Add committee member — Admin only',
+        security: cookieAuthSecurity,
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: createCommitteeMemberSchema.shape.body } },
+        },
+        responses: { '201': { description: 'Committee member created' } },
+      },
+    },
+    '/api/committee-members/{id}': {
+      patch: {
+        tags: ['Committee Members'],
+        summary: 'Update committee member — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { path: updateCommitteeMemberSchema.shape.params },
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: updateCommitteeMemberSchema.shape.body } },
+        },
+        responses: { '200': { description: 'Committee member updated' } },
+      },
+      delete: {
+        tags: ['Committee Members'],
+        summary: 'Delete committee member — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { path: committeeMemberIdParamSchema.shape.params },
+        responses: { '200': { description: 'Committee member deleted' } },
       },
     },
 

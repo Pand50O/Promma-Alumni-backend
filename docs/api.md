@@ -459,10 +459,35 @@ Powers the structured list of President (ประธาน), Vice President (�
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/committee-members` | `Public` | List active committee members ordered by `displayOrder` |
+| `GET` | `/api/committee-members` | `Public` | List active committee members ordered by `displayOrder` (`?includeInactive=true` for Admin) |
 | `POST` | `/api/committee-members` | `ADMIN` | Add committee member |
 | `PATCH` | `/api/committee-members/:id` | `ADMIN` | Update committee member |
 | `DELETE` | `/api/committee-members/:id` | `ADMIN` | Delete committee member |
+
+**`GET /api/committee-members` Response `200 OK`** *(no pagination)*
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 1,
+      "name": "นายสมชาย วงศ์ประเสริฐ",
+      "position": "ประธานสมาคม",
+      "generation": "ศิษย์เก่ารุ่นที่ 18 (ปีการศึกษา 2526)",
+      "imageUrl": "/assets/members/president.webp",
+      "bio": null,
+      "displayOrder": 1,
+      "isActive": true,
+      "createdAt": "2026-12-19T09:00:00.000Z",
+      "updatedAt": "2026-12-19T09:00:00.000Z"
+    }
+  ]
+}
+```
+- `name` and `position` are required (max 100). `generation` (max 100), `imageUrl` (max 500), `bio` (max 2000) are optional and nullable.
+- `displayOrder` defaults to the current maximum + 1. `PATCH` accepts any subset of the fields.
+- `imageUrl` is either an uploaded file (`/uploads/...`) or a frontend static path (`/assets/...`, used by the seed data).
+- The Member Page groups by `position`: starts with `ประธาน` = large card, `กรรมการ` = committee grid, anything else = executives.
 
 **`POST /api/committee-members` Body**
 ```json

@@ -10,6 +10,7 @@ import { uploadDirectory } from './middlewares/upload.middleware';
 import { adminUsersRouter } from './modules/admin/users.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { bannersRouter } from './modules/banners/banners.routes';
+import { committeeMembersRouter } from './modules/committee-members/committee-members.routes';
 import { featuredNewsRouter } from './modules/featured-news/featured-news.routes';
 import { healthRouter } from './modules/health/health.routes';
 import { mediaRouter } from './modules/media/media.routes';
@@ -54,6 +55,7 @@ export function createApp() {
   app.use('/api/banners', bannersRouter);
   app.use('/api/popups', popupsRouter);
   app.use('/api/featured-news', featuredNewsRouter);
+  app.use('/api/committee-members', committeeMembersRouter);
   app.use('/api/news', newsRouter);
 
   // 404 handler
