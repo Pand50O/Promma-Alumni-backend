@@ -102,12 +102,15 @@ export const mediaService = {
   },
 
   async remove(id: number) {
-    const usedByBannerCount = await prisma.banner.count({ where: { mediaId: id } });
-    if (usedByBannerCount > 0) {
+    const [usedByBannerCount, usedByPopupCount] = await Promise.all([
+      prisma.banner.count({ where: { mediaId: id } }),
+      prisma.popup.count({ where: { mediaId: id } }),
+    ]);
+    if (usedByBannerCount > 0 || usedByPopupCount > 0) {
       throw new AppError(
         409,
         'CONFLICT',
-        'Cannot delete this image because it is currently used by a banner'
+        'Cannot delete this image because it is currently used by a banner or popup'
       );
     }
     await prisma.mediaAsset.delete({ where: { id } });

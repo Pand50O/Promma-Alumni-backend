@@ -4,6 +4,37 @@ Guide for setting up, developing, testing, and deploying the **Promma Alumni** E
 
 ---
 
+## 0. Quick Start (สำหรับเพื่อนร่วมทีมหลัง `git clone`)
+
+ไม่ต้องโหลดไฟล์อะไรแยกครับ — ไฟล์ `docker-compose.yml`, `.env.example`, `package.json`, และ `prisma/schema.prisma` อยู่ใน GitHub repo ครบแล้ว สิ่งที่ต้องมีบนเครื่องแค่ **Node.js (20/24 LTS)** และ **Docker Desktop** (เปิดแอปค้างไว้)
+
+```bash
+# 1. Clone repo (ถ้าทำงานบน branch develop ให้ git checkout develop)
+git clone https://github.com/Pand50O/Promma-Alumni-backend.git
+cd Promma-Alumni-backend
+
+# 2. สร้างไฟล์ .env จากไฟล์ตัวอย่าง (เพราะ .env ไม่ถูก push ขึ้น GitHub)
+cp .env.example .env
+
+# 3. เปิด PostgreSQL ใน Docker (โหลด image postgres:16-alpine ให้อัตโนมัติ)
+docker compose up -d
+
+# 4. ลง dependencies + สร้าง Prisma Client + สร้างตาราง + สร้างบัญชี admin/alumni เริ่มต้น
+npm install
+npm run db:generate
+npm run db:push
+npm run db:seed
+
+# 5. สตาร์ท Express dev server
+npm run dev
+```
+
+- **API Health Check**: `http://localhost:4000/api/health`
+- **Interactive API Docs (Scalar)**: `http://localhost:4000/docs`
+- **บัญชีทดสอบเริ่มต้น**: `admin` / `admin1234` (Admin) และ `alumni` / `promma1234` (User)
+
+---
+
 ## 1. Tech Stack
 
 | Layer | Technology | Purpose |
@@ -92,7 +123,10 @@ NODE_ENV=development
 PORT=4000
 
 # PostgreSQL (matches docker-compose.yml)
-DATABASE_URL="postgresql://promma:promma_secret@localhost:5432/promma_alumni?schema=public"
+POSTGRES_USER=promma
+POSTGRES_PASSWORD=promma_password
+POSTGRES_DB=promma_alumni
+DATABASE_URL="postgresql://promma:promma_password@localhost:5432/promma_alumni?schema=public"
 
 # JWT Auth
 JWT_SECRET="replace-with-a-long-random-secret-at-least-32-chars"

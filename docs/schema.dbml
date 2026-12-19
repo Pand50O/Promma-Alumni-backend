@@ -112,6 +112,18 @@ Table featured_news {
   updated_at timestamp [not null, default: `now()`]
 }
 
+Table popups {
+  id integer [pk, increment]
+  title varchar(200) [not null]
+  description varchar(500)
+  media_id integer [not null, note: 'เลือกรูปจากคลังภาพ (media_assets)']
+  link_url varchar(500)
+  display_order integer [not null, default: 1, note: 'ลำดับสไลด์ popup 1, 2, 3, ...']
+  is_active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
 // Relationships
 Ref: news.author_id > users.id
 Ref: media_assets.news_id > news.id [delete: set null]
@@ -122,3 +134,4 @@ Ref: news_tags.tag_id > tags.id [delete: cascade]
 Ref: banners.media_id > media_assets.id [delete: restrict]
 Ref: banners.news_id > news.id [delete: set null]
 Ref: featured_news.news_id - news.id [delete: cascade]
+Ref: popups.media_id > media_assets.id [delete: restrict]

@@ -14,6 +14,7 @@ import { featuredNewsRouter } from './modules/featured-news/featured-news.routes
 import { healthRouter } from './modules/health/health.routes';
 import { mediaRouter } from './modules/media/media.routes';
 import { newsRouter } from './modules/news/news.routes';
+import { popupsRouter } from './modules/popups/popups.routes';
 import { tagsRouter } from './modules/tags/tags.routes';
 import { uploadsRouter } from './modules/uploads/uploads.routes';
 import { AppError } from './utils/response';
@@ -51,6 +52,7 @@ export function createApp() {
   app.use('/api/media', mediaRouter);
   app.use('/api/tags', tagsRouter);
   app.use('/api/banners', bannersRouter);
+  app.use('/api/popups', popupsRouter);
   app.use('/api/featured-news', featuredNewsRouter);
   app.use('/api/news', newsRouter);
 

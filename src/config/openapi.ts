@@ -35,6 +35,14 @@ import {
   updateNewsSchema,
 } from '../modules/news/news.schema';
 import {
+  availablePopupMediaSchema,
+  createPopupSchema,
+  listPopupsSchema,
+  popupIdParamSchema,
+  reorderPopupsSchema,
+  updatePopupSchema,
+} from '../modules/popups/popups.schema';
+import {
   createTagSchema,
   listTagsSchema,
   tagIdParamSchema,
@@ -104,6 +112,7 @@ export const openApiDocument = createDocument({
     { name: 'Media Library', description: 'Uploaded image & PDF gallery with auto-naming (e.g. คืนสู่เหย้า#1)' },
     { name: 'Tags', description: '[F-03/04] News & Activity category tags' },
     { name: 'Banners', description: '[F-02] Home Page banners selected from Media Library (ordered 1, 2, ...)' },
+    { name: 'Popups', description: '[F-02] Home Page welcome popup slides selected from Media Library (ordered 1, 2, ...)' },
     { name: 'Featured News', description: '[F-02] Home Page primary & secondary featured news' },
     { name: 'News', description: '[F-03] News articles (DRAFT / PUBLISHED / SCHEDULED) with tags & PDF attachments' },
   ],
@@ -408,6 +417,67 @@ export const openApiDocument = createDocument({
         security: cookieAuthSecurity,
         requestParams: { path: bannerIdParamSchema.shape.params },
         responses: { '200': { description: 'Banner deleted' } },
+      },
+    },
+
+    // --- Popups ---
+    '/api/popups': {
+      get: {
+        tags: ['Popups'],
+        summary: 'List homepage popup slides ordered 1, 2, ...',
+        requestParams: { query: listPopupsSchema.shape.query },
+        responses: { '200': { description: 'Ordered list of popup slides' } },
+      },
+      post: {
+        tags: ['Popups'],
+        summary: 'Create homepage popup slide from Media Library — Admin only',
+        security: cookieAuthSecurity,
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: createPopupSchema.shape.body } },
+        },
+        responses: { '201': { description: 'Popup created' } },
+      },
+    },
+    '/api/popups/available-media': {
+      get: {
+        tags: ['Popups'],
+        summary: 'List IMAGE assets in Media Library NOT yet used by any popup — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { query: availablePopupMediaSchema.shape.query },
+        responses: { '200': { description: 'Paginated available image assets' } },
+      },
+    },
+    '/api/popups/reorder': {
+      patch: {
+        tags: ['Popups'],
+        summary: 'Reorder popup slides (1, 2, 3, ...) — Admin only',
+        security: cookieAuthSecurity,
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: reorderPopupsSchema.shape.body } },
+        },
+        responses: { '200': { description: 'Popups reordered' } },
+      },
+    },
+    '/api/popups/{id}': {
+      patch: {
+        tags: ['Popups'],
+        summary: 'Update popup slide — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { path: updatePopupSchema.shape.params },
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: updatePopupSchema.shape.body } },
+        },
+        responses: { '200': { description: 'Popup updated' } },
+      },
+      delete: {
+        tags: ['Popups'],
+        summary: 'Delete popup slide (auto re-compacts order) — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { path: popupIdParamSchema.shape.params },
+        responses: { '200': { description: 'Popup deleted' } },
       },
     },
 
