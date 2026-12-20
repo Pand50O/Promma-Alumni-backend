@@ -40,6 +40,14 @@ enum AttachmentType {
   @@map("attachment_type")
 }
 
+enum PollStatus {
+  DRAFT     @map("draft")
+  PUBLISHED @map("published")
+  CLOSED    @map("closed")
+
+  @@map("poll_status")
+}
+
 model User {
   id           Int      @id @default(autoincrement())
   username     String   @unique @db.VarChar(50)
@@ -52,6 +60,7 @@ model User {
 
   news        News[]
   mediaAssets MediaAsset[]
+  polls       Poll[]
 
   @@map("users")
 }
@@ -75,6 +84,7 @@ model News {
   tags         NewsTag[]
   banners      Banner[]
   featuredNews FeaturedNews?
+  polls        Poll[]
 
   @@index([status, publishedAt])
   @@index([authorId])
@@ -191,6 +201,63 @@ model Popup {
 
   @@index([isActive, displayOrder])
   @@map("popups")
+}
+
+model Poll {
+  id                Int        @id @default(autoincrement())
+  title             String     @db.VarChar(200)
+  slug              String     @unique @db.VarChar(220)
+  description       String?    @db.Text
+  startsAt          DateTime   @map("starts_at")
+  endsAt            DateTime   @map("ends_at")
+  status            PollStatus @default(DRAFT)
+  showResultsPublic Boolean    @default(true) @map("show_results_public")
+  newsId            Int?       @map("news_id")
+  authorId          Int        @map("author_id")
+  createdAt         DateTime   @default(now()) @map("created_at")
+  updatedAt         DateTime   @updatedAt @map("updated_at")
+
+  author  User         @relation(fields: [authorId], references: [id])
+  news    News?        @relation(fields: [newsId], references: [id], onDelete: SetNull)
+  options PollOption[]
+  votes   PollVote[]
+
+  @@index([status, startsAt, endsAt])
+  @@map("polls")
+}
+
+model PollOption {
+  id           Int      @id @default(autoincrement())
+  pollId       Int      @map("poll_id")
+  label        String   @db.VarChar(200)
+  description  String?  @db.VarChar(500)
+  imageUrl     String?  @map("image_url") @db.VarChar(500)
+  displayOrder Int      @default(1) @map("display_order")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  poll  Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  votes PollVote[]
+
+  @@index([pollId, displayOrder])
+  @@map("poll_options")
+}
+
+model PollVote {
+  id         Int      @id @default(autoincrement())
+  pollId     Int      @map("poll_id")
+  optionId   Int      @map("option_id")
+  firstName  String   @map("first_name") @db.VarChar(100)
+  lastName   String   @map("last_name") @db.VarChar(100)
+  generation String   @db.VarChar(50)
+  phone      String   @db.VarChar(20)
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  poll   Poll       @relation(fields: [pollId], references: [id], onDelete: Cascade)
+  option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([pollId, phone])
+  @@index([pollId, optionId])
+  @@map("poll_votes")
 }
 
 model CommitteeMember {

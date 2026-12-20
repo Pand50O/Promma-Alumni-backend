@@ -41,6 +41,14 @@ import {
   updateNewsSchema,
 } from '../modules/news/news.schema';
 import {
+  createPollSchema,
+  listPollsSchema,
+  pollIdOrSlugParamSchema,
+  pollIdParamSchema,
+  submitVoteSchema,
+  updatePollSchema,
+} from '../modules/polls/polls.schema';
+import {
   availablePopupMediaSchema,
   createPopupSchema,
   listPopupsSchema,
@@ -122,6 +130,7 @@ export const openApiDocument = createDocument({
     { name: 'Committee Members', description: '[F-08] Member Page committee list' },
     { name: 'Featured News', description: '[F-02] Home Page primary & secondary featured news' },
     { name: 'News', description: '[F-03] News articles (DRAFT / PUBLISHED / SCHEDULED) with tags & PDF attachments' },
+    { name: 'Polls', description: '[F-06] Public voting / polls (1 vote per phone per poll, with option images & voter identity)' },
   ],
   paths: {
     '/api/health': {
@@ -631,6 +640,91 @@ export const openApiDocument = createDocument({
         security: cookieAuthSecurity,
         requestParams: { path: newsIdParamSchema.shape.params },
         responses: { '200': { description: 'News article deleted' } },
+      },
+    },
+
+    // --- Polls ---
+    '/api/polls': {
+      get: {
+        tags: ['Polls'],
+        summary: 'List polls (published by default; admin may pass includeDrafts=true)',
+        requestParams: { query: listPollsSchema.shape.query },
+        responses: { '200': { description: 'Paginated list of polls with options and vote totals' } },
+      },
+      post: {
+        tags: ['Polls'],
+        summary: 'Create a poll with options — Admin only',
+        security: cookieAuthSecurity,
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: createPollSchema.shape.body } },
+        },
+        responses: { '201': { description: 'Poll created' } },
+      },
+    },
+    '/api/polls/{idOrSlug}': {
+      get: {
+        tags: ['Polls'],
+        summary: 'Get poll detail by numeric ID or slug',
+        requestParams: { path: pollIdOrSlugParamSchema.shape.params },
+        responses: {
+          '200': { description: 'Poll detail with options, status, and vote counts' },
+          '404': {
+            description: 'Not found',
+            content: { 'application/json': { schema: errorResponseSchema } },
+          },
+        },
+      },
+    },
+    '/api/polls/{id}': {
+      patch: {
+        tags: ['Polls'],
+        summary: 'Update poll metadata or replace options — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { path: updatePollSchema.shape.params },
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: updatePollSchema.shape.body } },
+        },
+        responses: { '200': { description: 'Poll updated' } },
+      },
+      delete: {
+        tags: ['Polls'],
+        summary: 'Delete poll — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { path: pollIdParamSchema.shape.params },
+        responses: { '200': { description: 'Poll deleted' } },
+      },
+    },
+    '/api/polls/{id}/vote': {
+      post: {
+        tags: ['Polls'],
+        summary: 'Submit a public vote (no login required, 1 vote per phone per poll)',
+        requestParams: { path: submitVoteSchema.shape.params },
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: submitVoteSchema.shape.body } },
+        },
+        responses: {
+          '201': { description: 'Vote recorded' },
+          '400': {
+            description: 'Poll not open or invalid option',
+            content: { 'application/json': { schema: errorResponseSchema } },
+          },
+          '409': {
+            description: 'Phone number already voted in this poll',
+            content: { 'application/json': { schema: errorResponseSchema } },
+          },
+        },
+      },
+    },
+    '/api/polls/{id}/votes': {
+      get: {
+        tags: ['Polls'],
+        summary: 'List all submitted voter records for a poll — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { path: pollIdParamSchema.shape.params },
+        responses: { '200': { description: 'List of voter submissions' } },
       },
     },
   },

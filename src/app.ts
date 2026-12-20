@@ -15,6 +15,7 @@ import { featuredNewsRouter } from './modules/featured-news/featured-news.routes
 import { healthRouter } from './modules/health/health.routes';
 import { mediaRouter } from './modules/media/media.routes';
 import { newsRouter } from './modules/news/news.routes';
+import { pollsRouter } from './modules/polls/polls.routes';
 import { popupsRouter } from './modules/popups/popups.routes';
 import { tagsRouter } from './modules/tags/tags.routes';
 import { uploadsRouter } from './modules/uploads/uploads.routes';
@@ -42,8 +43,16 @@ export function createApp() {
   app.use(express.json({ limit: '2mb' }));
   app.use(express.urlencoded({ extended: true }));
 
-  // Serve uploaded images & PDFs
-  app.use('/uploads', express.static(uploadDirectory));
+  // Serve uploaded images & PDFs (allow cross-origin embedding/viewing from frontend)
+  app.use(
+    '/uploads',
+    (_req, res, next) => {
+      res.removeHeader('X-Frame-Options');
+      res.setHeader('Content-Security-Policy', `frame-ancestors 'self' ${env.CORS_ORIGIN}`);
+      next();
+    },
+    express.static(uploadDirectory)
+  );
 
   // API routes
   app.use('/api/health', healthRouter);
@@ -57,6 +66,7 @@ export function createApp() {
   app.use('/api/featured-news', featuredNewsRouter);
   app.use('/api/committee-members', committeeMembersRouter);
   app.use('/api/news', newsRouter);
+  app.use('/api/polls', pollsRouter);
 
   // 404 handler
   app.use((req, _res, next) => {

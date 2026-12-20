@@ -4,6 +4,7 @@ REST API documentation for the **Promma Alumni Website** (ชมรมศิษ�
 
 - **Base URL (Local)**: `http://localhost:4000/api`
 - **Content-Type**: `application/json` (except file uploads: `multipart/form-data`)
+- **Primary Keys**: Auto-incrementing `Int` (`1`, `2`, `3`, ...); public detail pages (`news`, `polls`) also support `slug`
 - **Date Format**: ISO 8601 UTC strings (e.g., `2026-12-20T09:00:00.000Z`)
 
 ---
@@ -100,7 +101,7 @@ Sign in with `username` and `password`. Supports shared credentials across concu
   "success": true,
   "data": {
     "user": {
-      "id": "uuid",
+      "id": 2,
       "username": "alumni_shared",
       "displayName": "Alumni Guest",
       "role": "USER"
@@ -129,12 +130,12 @@ Returns compact summary data for the Home Page (`[F-02]`).
   "data": {
     "banners": [
       {
-        "id": "uuid",
+        "id": 1,
         "title": "งานคืนสู่เหย้าพรหมานุสรณ์ 2569",
         "subtitle": "พบปะศิษย์เก่าทุกรุ่น วันที่ 20 ธ.ค. 2569",
         "imageUrl": "/uploads/banner-homecoming.jpg",
         "linkUrl": "/news/homecoming-2569",
-        "newsId": "uuid",
+        "newsId": 5,
         "displayOrder": 1
       }
     ],
@@ -154,10 +155,10 @@ Lightweight summary payload for the Desktop Navbar dropdown/preview (`[F-10]`).
   "success": true,
   "data": {
     "latestNews": [
-      { "id": "uuid", "title": "...", "slug": "...", "publishedAt": "..." }
+      { "id": 1, "title": "...", "slug": "...", "publishedAt": "..." }
     ],
     "latestActivities": [
-      { "id": "uuid", "title": "...", "slug": "...", "startDate": "...", "endDate": "..." }
+      { "id": 1, "title": "...", "slug": "...", "startDate": "...", "endDate": "..." }
     ]
   }
 }
@@ -187,6 +188,30 @@ Banners pick an `IMAGE` asset from the **Media Library (`media_assets`)** and ar
 }
 ```
 
+### Popups Management (`/api/popups`)
+Homepage welcome popup slides pick an `IMAGE` asset from the **Media Library (`media_assets`)** and are ordered `1, 2, 3, ...`.
+
+| Method | Path | Access | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/popups` | `Public` | List active popup slides ordered by `displayOrder` (`?includeInactive=true` for Admin), includes `media` object |
+| `GET` | `/api/popups/available-media` | `ADMIN` | List `IMAGE` assets in Media Library **not yet used** by any popup (`?q=`, `?page=`, `?limit=`) |
+| `POST` | `/api/popups` | `ADMIN` | Create popup slide referencing `mediaId` (must be `IMAGE`) |
+| `PATCH` | `/api/popups/reorder` | `ADMIN` | Reorder popup slides into `1, 2, 3, ...` (`{ orderedIds: number[] }`) |
+| `PATCH` | `/api/popups/:id` | `ADMIN` | Update popup fields (`title`, `description`, `mediaId`, `linkUrl`, `displayOrder`, `isActive`) |
+| `DELETE` | `/api/popups/:id` | `ADMIN` | Delete popup slide and automatically re-compact remaining orders to `1..N` |
+
+**`POST /api/popups` Body**
+```json
+{
+  "title": "ขอเชิญศิษย์เก่าร่วมงานประชุมใหญ่สามัญประจำปี",
+  "description": "ดูรายละเอียดวัน เวลา และสถานที่ได้ที่ปฏิทินกิจกรรม",
+  "mediaId": 2,
+  "linkUrl": "/calendar",
+  "displayOrder": 1,
+  "isActive": true
+}
+```
+
 ### Featured News on Home Page (`/api/featured-news`)
 Selects published news items to highlight on the Home Page (`displayOrder = 1` is `PRIMARY` / ข่าวเด่นหลัก, `displayOrder >= 2` are `SECONDARY` / ข่าวรอง `#1, #2, ...`). Duplicate selection is blocked at DB level (`UNIQUE(news_id)`).
 
@@ -205,7 +230,7 @@ Selects published news items to highlight on the Home Page (`displayOrder = 1` i
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
 | `GET` | `/api/news` | `Public` | List news with search (`?q=`), tag toggle (`?tags=slug1,slug2`), pagination |
-| `GET` | `/api/news/:idOrSlug` | `Public` | Get full news article by UUID or slug |
+| `GET` | `/api/news/:idOrSlug` | `Public` | Get full news article by numeric ID or slug |
 | `POST` | `/api/news` | `ADMIN` | Create news article |
 | `PATCH` | `/api/news/:id` | `ADMIN` | Update news article |
 | `DELETE` | `/api/news/:id` | `ADMIN` | Delete news article |
@@ -285,7 +310,7 @@ Selects published news items to highlight on the Home Page (`displayOrder = 1` i
   "location": "สนามฟุตบอลโรงเรียนพรหมานุสรณ์",
   "startDate": "2026-12-27T15:00:00.000Z",
   "endDate": "2026-12-27T18:30:00.000Z",
-  "tagIds": ["sport-tag-uuid"],
+  "tagIds": [1],
   "isPublished": true
 }
 ```
@@ -309,7 +334,7 @@ Returns a unified list of **Activities** and **Polls** overlapping the requested
   "success": true,
   "data": [
     {
-      "id": "activity-uuid",
+      "id": 1,
       "type": "ACTIVITY",
       "title": "งานเลี้ยงรุ่นประจำปี",
       "summary": "รายละเอียดสั้นๆ",
@@ -318,10 +343,10 @@ Returns a unified list of **Activities** and **Polls** overlapping the requested
       "endDate": "2026-12-21T22:00:00.000Z",
       "isMultiDay": true,
       "color": "#1E40AF",
-      "tags": [{ "id": "uuid", "name": "งานเลี้ยงรุ่น", "color": "#1E40AF" }]
+      "tags": [{ "id": 1, "name": "งานเลี้ยงรุ่น", "color": "#1E40AF" }]
     },
     {
-      "id": "poll-uuid",
+      "id": 1,
       "type": "POLL",
       "title": "โหวตวันนัดเตะบอลเดือนมกราคม",
       "description": "เลือกวันที่สะดวก",
@@ -331,8 +356,8 @@ Returns a unified list of **Activities** and **Polls** overlapping the requested
       "color": "#EC4899",
       "isOpen": true,
       "options": [
-        { "id": "opt-1", "label": "เสาร์ที่ 10 ม.ค.", "voteCount": 24, "percentage": 60 },
-        { "id": "opt-2", "label": "อาทิตย์ที่ 11 ม.ค.", "voteCount": 16, "percentage": 40 }
+        { "id": 1, "label": "เสาร์ที่ 10 ม.ค.", "voteCount": 24, "percentage": 60 },
+        { "id": 2, "label": "อาทิตย์ที่ 11 ม.ค.", "voteCount": 16, "percentage": 40 }
       ]
     }
   ]
@@ -344,48 +369,66 @@ Returns a unified list of **Activities** and **Polls** overlapping the requested
 
 ## 7. `[F-06]` Polls (`/api/polls`)
 
+Public alumni polls with image options (e.g., homecoming shirt voting). Voters do **not** need to log in — they submit their alumni identity (`firstName`, `lastName`, `generation`, `phone`) and the backend enforces **1 vote per phone number per poll** (`@@unique([pollId, phone])`).
+
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/polls` | `Public` | List published polls (`?status=open\|upcoming\|closed`, `?includeUnpublished=true` for Admin) |
-| `GET` | `/api/polls/:id` | `Public` | Get poll detail, options, vote counts/percentages, and `userVotedOptionId` (if authenticated) |
-| `POST` | `/api/polls` | `ADMIN` | Create poll with options and optional alert threshold |
-| `PATCH` | `/api/polls/:id` | `ADMIN` | Update poll details, visibility (`isPublished`), options, or alert threshold |
-| `DELETE` | `/api/polls/:id` | `ADMIN` | Delete poll and its votes |
-| `POST` | `/api/polls/:id/vote` | `USER` | Cast a vote (enforces `startsAt <= now <= endsAt`) |
+| `GET` | `/api/polls` | `Public` | List `PUBLISHED` / `CLOSED` polls (`?includeDrafts=true&status=DRAFT\|PUBLISHED\|CLOSED` for Admin, `?page=`, `?limit=`) |
+| `GET` | `/api/polls/:idOrSlug` | `Public` | Get poll detail by numeric ID or slug, including `isOpen`, options, and vote counts/percentages (if `showResultsPublic = true` or Admin) |
+| `POST` | `/api/polls` | `ADMIN` | Create poll with at least 2 options (each option supports `label`, `description`, `imageUrl`, `displayOrder`) |
+| `PATCH` | `/api/polls/:id` | `ADMIN` | Update poll metadata, status (`DRAFT`\|`PUBLISHED`\|`CLOSED`), or replace options |
+| `DELETE` | `/api/polls/:id` | `ADMIN` | Delete poll, its options, and its votes |
+| `POST` | `/api/polls/:id/vote` | `Public` | Cast a vote without login (enforces `status = PUBLISHED`, `startsAt <= now <= endsAt`, and 1 vote per `phone`) |
+| `GET` | `/api/polls/:id/votes` | `ADMIN` | List all submitted voter records (`firstName`, `lastName`, `generation`, `phone`, chosen option, `createdAt`) |
 
 **`POST /api/polls` Body**
 ```json
 {
-  "title": "โหวตสถานที่จัดงานเลี้ยงรุ่น",
-  "description": "กรุณาโหวตภายในวันที่ 25 ธ.ค.",
-  "imageUrl": "/uploads/venue-poll.jpg",
-  "startsAt": "2026-12-16T00:00:00.000Z",
-  "endsAt": "2026-12-25T23:59:59.000Z",
-  "isPublished": true,
-  "allowMultiplePerAccount": false,
-  "color": "#EC4899",
-  "alertThresholdType": "COUNT",
-  "alertThresholdValue": 50,
+  "title": "โหวตสีเสื้องานคืนสู่เหย้า",
+  "slug": "homecoming-shirt-2569",
+  "description": "สมาคมศิษย์เก่าโรงเรียนพรหมานุสรณ์จังหวัดเพชรบุรี จัดกิจกรรมคืนสู่เหย้า จึงอยากทราบว่าแต่ละคนอยากได้เสื้อแบบไหน",
+  "startsAt": "2026-12-01T00:00:00.000Z",
+  "endsAt": "2026-12-31T16:59:59.000Z",
+  "status": "PUBLISHED",
+  "showResultsPublic": true,
+  "newsId": null,
   "options": [
-    { "label": "โรงแรมในตัวเมืองเพชรบุรี" },
-    { "label": "หอประชุมโรงเรียนพรหมานุสรณ์" }
+    {
+      "label": "กรมท่า  ลายอาคารเรียน",
+      "description": "เสื้อสีกรมท่า ลายเส้นอาคารเรียนสีชมพู",
+      "imageUrl": "/assets/vote/shirt-1.png",
+      "displayOrder": 1
+    },
+    {
+      "label": "ครีม  ลายริ้วพลิ้วไหว",
+      "description": "เสื้อสีครีม ลายริ้วสีกรมท่า ชมพู และฟ้า",
+      "imageUrl": "/assets/vote/shirt-2.png",
+      "displayOrder": 2
+    },
+    {
+      "label": "ชมพู  ลายตะวันริมน้ำ",
+      "description": "เสื้อสีชมพู ลายดวงอาทิตย์และสายน้ำ",
+      "imageUrl": "/assets/vote/shirt-3.png",
+      "displayOrder": 3
+    }
   ]
 }
 ```
-- `alertThresholdType`: `"COUNT"` | `"PERCENTAGE"` | `null` (optional Admin Dashboard alert trigger)
-- `alertThresholdValue`: positive number (e.g., `50` votes or `70` percent)
 
 **`POST /api/polls/:id/vote` Body**
 ```json
 {
-  "optionId": "opt-uuid-1",
-  "voterName": "สมชาย รุ่น 95"
+  "optionId": 2,
+  "firstName": "สมชาย",
+  "lastName": "ใจดี",
+  "generation": "45",
+  "phone": "081-234-5678"
 }
 ```
-- `voterName` is optional by default, and **required** if `poll.allowMultiplePerAccount === true` (for shared accounts).
+- `phone` is normalized (spaces/hyphens stripped) and validated against `/^0\d{8,9}$/`.
 - Returns `201 Created` with updated poll option counts and percentages.
-- Returns `403 FORBIDDEN` if current server time is outside `[startsAt, endsAt]` or poll is unpublished.
-- Returns `409 CONFLICT` if `allowMultiplePerAccount === false` and the user has already voted.
+- Returns `403 POLL_CLOSED` if current server time is outside `[startsAt, endsAt]` or `status !== 'PUBLISHED'`.
+- Returns `409 ALREADY_VOTED` if the phone number has already voted in this poll.
 
 ---
 
@@ -568,10 +611,10 @@ Returns summary statistics and triggered poll threshold alerts.
     },
     "pollAlerts": [
       {
-        "pollId": "poll-uuid",
-        "title": "โหวตสถานที่จัดงานเลี้ยงรุ่น",
+        "pollId": 1,
+        "title": "โหวตสีเสื้องานคืนสู่เหย้า",
         "totalVotes": 62,
-        "topOption": { "label": "หอประชุมโรงเรียน", "voteCount": 48, "percentage": 77.4 },
+        "topOption": { "label": "ครีม  ลายริ้วพลิ้วไหว", "voteCount": 48, "percentage": 77.4 },
         "thresholdType": "COUNT",
         "thresholdValue": 50
       }

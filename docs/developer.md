@@ -197,8 +197,8 @@ export const createNewsSchema = z.object({
     summary: z.string().max(500).optional(),
     content: z.string().min(1),
     coverImageUrl: z.string().url().or(z.string().startsWith('/uploads/')).optional(),
-    tagIds: z.array(z.string().uuid()).default([]),
-    isPublished: z.boolean().default(true),
+    tagIds: z.array(z.number().int().positive()).default([]),
+    status: z.enum(['DRAFT', 'PUBLISHED', 'SCHEDULED']).default('DRAFT'),
   }),
 });
 ```
@@ -237,10 +237,10 @@ router.post(
 - Register `cookieParser()` in `src/app.ts` and configure `cors({ origin: env.CORS_ORIGIN, credentials: true })` (never use `*` when `credentials: true`).
 
 ### 7.2 Real-Time & Concurrency Control (`[F-06]` Polls)
-- Always validate the poll time window (`startsAt <= new Date() <= endsAt`) using the **database/server clock**, never trust client timestamps.
+- Always validate the poll time window (`status === 'PUBLISHED'` and `startsAt <= new Date() <= endsAt`) using the **database/server clock**, never trust client timestamps.
 - Wrap vote creation in `prisma.$transaction(...)` to avoid race conditions.
-- Enforce a database-level partial unique index or composite unique constraint on `(poll_id, user_id)` when `allow_multiple_per_account` is `false`.
-- Return updated vote counts & percentages in the `POST /api/polls/:id/vote` response so the Next.js UI updates immediately.
+- Enforce a database-level composite unique constraint on `(poll_id, phone)` (`@@unique([pollId, phone])`) so each phone number can vote once per poll without requiring login.
+- Return updated vote counts & percentages in the `POST /api/polls/:id/vote` response so the Next.js UI updates immediately (and restrict raw voter PII to `GET /api/polls/:id/votes` for Admins only).
 
 ### 7.3 File Uploads: Images & PDFs (Max 10 MB)
 - Configure `multer` with:

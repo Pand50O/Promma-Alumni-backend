@@ -1,7 +1,9 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import type { Prisma } from '../../../generated/prisma/client';
 import { AttachmentType } from '../../../generated/prisma/enums';
 import { prisma } from '../../config/prisma';
+import { uploadDirectory } from '../../middlewares/upload.middleware';
 import { AppError, buildPaginationMeta } from '../../utils/response';
 import type { ListMediaQuery, UpdateMediaInput } from './media.schema';
 
@@ -102,17 +104,72 @@ export const mediaService = {
   },
 
   async remove(id: number) {
-    const [usedByBannerCount, usedByPopupCount] = await Promise.all([
+    const asset = await prisma.mediaAsset.findUnique({ where: { id } });
+    if (!asset) {
+      throw new AppError(404, 'NOT_FOUND', 'ไม่พบไฟล์นี้ในคลังภาพ');
+    }
+
+    const [usedByBannerCount, usedByPopupCount, usedInNews, usedInPoll] = await Promise.all([
       prisma.banner.count({ where: { mediaId: id } }),
       prisma.popup.count({ where: { mediaId: id } }),
+      prisma.news.findMany({
+        where: {
+          OR: [
+            { coverImageUrl: asset.fileUrl },
+            { body: { contains: asset.fileUrl } },
+            { attachments: { some: { fileUrl: asset.fileUrl } } },
+          ],
+        },
+        select: { id: true, title: true },
+        take: 3,
+      }),
+      prisma.pollOption
+        .findFirst({
+          where: { imageUrl: asset.fileUrl },
+          select: { poll: { select: { title: true } } },
+        })
+        .catch((err: { code?: string }) => {
+          if (err?.code === 'P2021') return null;
+          throw err;
+        }),
     ]);
+
     if (usedByBannerCount > 0 || usedByPopupCount > 0) {
       throw new AppError(
         409,
         'CONFLICT',
-        'Cannot delete this image because it is currently used by a banner or popup'
+        'ไม่สามารถลบรูปนี้ได้ เนื่องจากกำลังใช้งานอยู่ในแบนเนอร์หรือป๊อปอัป กรุณานำออกก่อนแล้วจึงลบจากคลังภาพ'
       );
     }
+
+    if (usedInNews.length > 0) {
+      const titles = usedInNews.map((n) => `"${n.title}"`).join(', ');
+      throw new AppError(
+        409,
+        'CONFLICT',
+        `ไม่สามารถลบไฟล์นี้ได้ เนื่องจากกำลังใช้งานอยู่ในข่าว ${titles} กรุณาไปลบรูปหรือไฟล์แนบออกจากข่าวดังกล่าวก่อนแล้วค่อยลบจากคลังภาพ`
+      );
+    }
+
+    if (usedInPoll) {
+      throw new AppError(
+        409,
+        'CONFLICT',
+        `ไม่สามารถลบรูปนี้ได้ เนื่องจากกำลังใช้งานอยู่ในโหวต "${usedInPoll.poll.title}" กรุณาแก้ไขตัวเลือกโหวตก่อนแล้วค่อยลบจากคลังภาพ`
+      );
+    }
+
     await prisma.mediaAsset.delete({ where: { id } });
+
+    // Remove the physical file from uploads/ directory so it cannot still be served
+    if (asset.fileUrl.startsWith('/uploads/')) {
+      const safeFileName = path.basename(asset.fileUrl);
+      const filePath = path.join(uploadDirectory, safeFileName);
+      await fs.unlink(filePath).catch((err: NodeJS.ErrnoException) => {
+        if (err.code !== 'ENOENT') {
+          console.warn(`Failed to unlink uploaded file ${filePath}:`, err.message);
+        }
+      });
+    }
   },
 };

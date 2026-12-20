@@ -32,18 +32,17 @@
    - Read tokens from `req.cookies.access_token` via `cookie-parser`; require `cors({ origin: env.CORS_ORIGIN, credentials: true })`.
 2. **Role-Based Access Control (RBAC)**:
    - Roles: `USER`, `ADMIN`.
-   - Public (unauthenticated) read access is allowed for public pages (`home`, `navbar`, `news`, `activities`, `calendar`, `polls` list, `pages/about`, `pages/members`, `pages/contacts`).
-   - `USER` (authenticated) is required to cast votes (`POST /api/polls/:id/vote`).
-   - `ADMIN` is required for all mutations (except user self-registration & voting), unpublished items, and `/api/admin/*`.
-3. **Poll Voting Concurrency & Time Window (`[F-06]`)**:
-   - Votes are accepted **only** when `isPublished === true` AND `startsAt <= NOW() <= endsAt`.
+   - Public (unauthenticated) read access is allowed for public pages (`home`, `navbar`, `banners`, `popups`, `featured-news`, `news`, `activities`, `calendar`, `polls`, `pages/about`, `pages/members`, `pages/contacts`, `committee-members`).
+   - Public (unauthenticated) write access is allowed **only** for `POST /api/auth/login` and `POST /api/polls/:id/vote` (verified via alumni identity fields + unique phone per poll).
+   - `ADMIN` is required for all content/user mutations, unpublished items, Media Library (`/api/media`), poll voter lists (`GET /api/polls/:id/votes`), and `/api/admin/*`.
+3. **Poll Voting Concurrency, Identity & Time Window (`[F-06]`)**:
+   - Voters do **not** need to log in; they submit `optionId`, `firstName` (ชื่อ), `lastName` (นามสกุล), `generation` (รุ่น), and Thai `phone` (เบอร์โทรศัพท์, normalized & validated against `/^0\d{8,9}$/`).
+   - Votes are accepted **only** when `status === 'PUBLISHED'` AND `startsAt <= NOW() <= endsAt` (validated using server clock).
    - Always execute vote insertion inside a database transaction (`prisma.$transaction`).
-   - Default poll mode enforces one vote per user (`UNIQUE(poll_id, user_id)`). If a poll has `allowMultiplePerAccount = true` (useful for shared accounts), require `voterName` in the request body instead of rejecting duplicate `user_id`.
-4. **Poll Dashboard Alert Threshold (`[F-06]` + `[F-09]`)**:
-   - Polls optionally define `alertThresholdType` (`COUNT` | `PERCENTAGE` | `null`) and `alertThresholdValue`.
-   - A poll is flagged on `/api/admin/dashboard` when:
-     - `COUNT`: `totalVotes >= alertThresholdValue`
-     - `PERCENTAGE`: highest option share `(maxOptionVotes / totalVotes) * 100 >= alertThresholdValue` (requires `totalVotes > 0`).
+   - Enforces **1 vote per phone number per poll** via `@@unique([pollId, phone])` (`409 ALREADY_VOTED`).
+   - Voter records (`firstName`, `lastName`, `generation`, `phone`) are never exposed publicly; only Admins may view them via `GET /api/polls/:id/votes`.
+4. **Primary Key Strategy**:
+   - All PostgreSQL tables use auto-incrementing integer primary keys (`Int @id @default(autoincrement())`). Public-facing detail URLs (`news`, `polls`) use human-readable unique `slug`s.
 5. **Calendar Unification (`[F-05]`)**:
    - `GET /api/calendar?start=...&end=...` merges **Activities** and **Polls** overlapping `[start, end]`, returning `startDate`, `endDate`, `color` (from primary tag or default), and `type` (`ACTIVITY` | `POLL`) to support multi-day bars.
 6. **File Uploads (`[F-03]`, `[F-04]`, `[F-06]`, `[F-07]`, `[F-08]`)**:
@@ -76,32 +75,39 @@ backend/
 │   ├── app.ts                  # Express app wiring (middlewares, routes, errors)
 │   ├── config/
 │   │   ├── env.ts              # Zod-validated environment variables
-│   │   └── prisma.ts           # Singleton PrismaClient
+│   │   ├── openapi.ts          # OpenAPI 3.1.0 spec (/openapi.json) & Scalar (/docs)
+│   │   └── prisma.ts           # Singleton PrismaClient (@prisma/adapter-pg)
 │   ├── middlewares/
 │   │   ├── auth.middleware.ts  # authenticate, optionalAuth, requireRole('ADMIN')
 │   │   ├── validate.middleware.ts # Zod validation wrapper (body/query/params)
-│   │   ├── upload.middleware.ts   # Multer config (10 MB, image MIME filter)
+│   │   ├── upload.middleware.ts   # Multer config (10 MB, image & PDF MIME filter)
 │   │   └── error.middleware.ts    # AppError + global error handler
 │   ├── modules/
-│   │   ├── auth/               # [F-01] register, login, logout, me
-│   │   ├── home/               # [F-02] summary feed & [F-10] navbar feed
-│   │   ├── banners/            # [F-02] admin banner management
-│   │   ├── news/               # [F-03] news CRUD, search, tag filter
-│   │   ├── activities/         # [F-04] activities CRUD, search, tag filter
-│   │   ├── calendar/           # [F-05] unified calendar feed (activities + polls)
-│   │   ├── polls/              # [F-06] polls CRUD, voting, threshold evaluation
-│   │   ├── tags/               # [F-03/04/05] shared tags with color
-│   │   ├── presets/            # [F-03/04] content preset templates
-│   │   ├── pages/              # [F-07/08] about, members, contacts + committee_members
-│   │   ├── uploads/            # Image upload endpoint (<= 10 MB)
+│   │   ├── health/             # Health check (implemented)
+│   │   ├── auth/               # [F-01] login, logout, me (implemented)
+│   │   ├── banners/            # [F-02] homepage banners from Media Library (implemented)
+│   │   ├── popups/             # [F-02] homepage welcome popup slides from Media Library (implemented)
+│   │   ├── featured-news/      # [F-02] homepage primary & secondary featured news (implemented)
+│   │   ├── news/               # [F-03] news CRUD, search, tag filter, attachments (implemented)
+│   │   ├── polls/              # [F-06] polls CRUD, public voting (1/phone), voter list (implemented)
+│   │   ├── tags/               # [F-03/04/05] shared tags with color (implemented)
+│   │   ├── media/              # Media Library management (implemented)
+│   │   ├── uploads/            # Image & PDF upload endpoints <= 10 MB (implemented)
 │   │   ├── committee-members/  # [F-08] committee list (implemented)
-│   │   └── admin/              # [F-09] dashboard stats, alerts, user management
+│   │   ├── admin/              # [F-09] user management (implemented); dashboard (planned)
+│   │   ├── home/               # [F-02/10] summary feed & navbar feed (planned)
+│   │   ├── activities/         # [F-04] activities CRUD (planned)
+│   │   ├── calendar/           # [F-05] unified calendar feed (planned)
+│   │   ├── presets/            # [F-03/04] content preset templates (planned)
+│   │   └── pages/              # [F-07/08] static pages about/members/contacts (planned)
 │   └── utils/
 │       ├── response.ts         # Standardized { success, data, meta, error } helpers
-│       └── pagination.ts       # Zod pagination schema & offset helper
-├── uploads/                    # Local uploaded images (mounted Docker volume)
-├── Dockerfile
-├── docker-compose.yml
+│       └── slug.ts             # Slug generator
+├── tests/
+│   └── api.test.ts             # E2E API test suite (npm test)
+├── uploads/                    # Local uploaded images & PDFs
+├── docker-compose.yml          # Local PostgreSQL 16 container (Dockerfile planned for VPS)
+├── prisma7.config.ts           # Prisma 7 datasource & schema config
 ├── .env.example
 ├── package.json
 └── tsconfig.json
@@ -127,14 +133,15 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 | `news_attachments` | `id`, `news_id`, `file_type` (`IMAGE`\|`PDF`), `file_url`, `file_name`, `mime_type`, `file_size`, `display_order` | `[F-03]` Multi-image & PDF |
 | `news_tags` | `news_id`, `tag_id` (composite PK) | `[F-03]` |
 | `banners` | `id`, `title`, `subtitle`, `media_id` (FK -> `media_assets`), `link_url`, `news_id` (nullable FK), `display_order` (`1, 2, ...`), `is_active` | `[F-02]` |
+| `popups` | `id`, `title`, `description`, `media_id` (FK -> `media_assets`), `link_url`, `display_order` (`1, 2, ...`), `is_active` | `[F-02]` |
 | `featured_news` | `id`, `news_id` (unique FK -> `news`), `display_order` (`1` = PRIMARY, `2+` = SECONDARY `#1, #2, ...`) | `[F-02]` |
-| `activities` | `id`, `title`, `slug` (unique), `summary`, `content`, `cover_image_url`, `location`, `start_date`, `end_date`, `is_published`, `author_id` | `[F-04]`, `[F-05]`, `[F-10]` |
-| `activity_attachments` | `id`, `activity_id`, `file_type` (`IMAGE`\|`PDF`), `file_url`, `file_name`, `mime_type`, `file_size`, `display_order` | `[F-04]` Multi-image & PDF |
-| `activity_tags` | `activity_id`, `tag_id` (composite PK) | `[F-04]`, `[F-05]` |
-| `polls` | `id`, `title`, `description`, `image_url`, `starts_at`, `ends_at`, `is_published`, `allow_multiple_per_account`, `alert_threshold_type`, `alert_threshold_value`, `color`, `author_id` | `[F-05]`, `[F-06]`, `[F-09]` |
-| `poll_options` | `id`, `poll_id`, `label`, `display_order` | `[F-06]` |
-| `poll_votes` | `id`, `poll_id`, `option_id`, `user_id`, `voter_name` (nullable), `created_at` | `[F-06]` |
-| `site_pages` | `slug` (PK: `about`\|`members`\|`contacts`), `title`, `banner_image_url`, `content` (markdown/HTML), `metadata` (JSONB), `updated_at` | `[F-07]`, `[F-08]` |
+| `activities` *(planned)* | `id`, `title`, `slug` (unique), `summary`, `content`, `cover_image_url`, `location`, `start_date`, `end_date`, `is_published`, `author_id` | `[F-04]`, `[F-05]`, `[F-10]` |
+| `activity_attachments` *(planned)* | `id`, `activity_id`, `file_type` (`IMAGE`\|`PDF`), `file_url`, `file_name`, `mime_type`, `file_size`, `display_order` | `[F-04]` Multi-image & PDF |
+| `activity_tags` *(planned)* | `activity_id`, `tag_id` (composite PK) | `[F-04]`, `[F-05]` |
+| `polls` | `id`, `title`, `slug` (unique), `description`, `starts_at`, `ends_at`, `status` (`DRAFT`\|`PUBLISHED`\|`CLOSED`), `show_results_public`, `news_id` (nullable FK), `author_id` | `[F-05]`, `[F-06]` |
+| `poll_options` | `id`, `poll_id`, `label`, `description`, `image_url`, `display_order` | `[F-06]` |
+| `poll_votes` | `id`, `poll_id`, `option_id`, `first_name`, `last_name`, `generation`, `phone`, `created_at` (`UNIQUE(poll_id, phone)`) | `[F-06]` |
+| `site_pages` *(planned)* | `slug` (PK: `about`\|`members`\|`contacts`), `title`, `banner_image_url`, `content` (markdown/HTML), `metadata` (JSONB), `updated_at` | `[F-07]`, `[F-08]` |
 | `committee_members` | `id`, `name`, `position`, `generation`, `image_url`, `bio`, `display_order`, `is_active` | `[F-08]` Member Page |
 
 ---
@@ -145,12 +152,13 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 | --- | --- | --- |
 | `[F-01]` Auth | `/api/auth` | `POST /login`, `POST /logout`, `GET /me` (no public register; Admin adds users via `/api/admin/users`) |
 | `[F-02]` Banners | `/api/banners` | `GET /`, `POST /`, `PATCH /reorder`, `PATCH /:id`, `DELETE /:id` (picks `mediaId` from Media Library) |
+| `[F-02]` Popups | `/api/popups` | `GET /`, `GET /available-media`, `POST /`, `PATCH /reorder`, `PATCH /:id`, `DELETE /:id` (picks `mediaId` from Media Library) |
 | `[F-02]` Featured News | `/api/featured-news` | `GET /`, `GET /available` (excludes already featured), `POST /`, `PATCH /reorder`, `DELETE /:id` |
 | `[F-03]` News | `/api/news` | `GET /` (`?excludeFeatured=true`), `GET /:idOrSlug`, `POST /`, `PATCH /:id`, `DELETE /:id` |
 | Media Library | `/api/media` | `GET /`, `PATCH /:id`, `DELETE /:id` (Admin only) |
-| `[F-04]` Activities | `/api/activities` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
-| `[F-05]` Calendar | `/api/calendar` | `GET /?start=&end=` |
-| `[F-06]` Polls | `/api/polls` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id`, `POST /:id/vote` |
+| `[F-04]` Activities *(planned)* | `/api/activities` | `GET /`, `GET /:id`, `POST /`, `PATCH /:id`, `DELETE /:id` |
+| `[F-05]` Calendar *(planned)* | `/api/calendar` | `GET /?start=&end=` |
+| `[F-06]` Polls | `/api/polls` | `GET /`, `GET /:idOrSlug`, `POST /`, `PATCH /:id`, `DELETE /:id`, `POST /:id/vote` (Public), `GET /:id/votes` (Admin) |
 | `[F-03/04]` Tags & Presets | `/api/tags`, `/api/presets` | CRUD `/api/tags`, CRUD `/api/presets` |
 | `[F-07/08]` Static Pages | `/api/pages`, `/api/committee-members` | `GET/PATCH /api/pages/:slug`, CRUD `/api/committee-members` |
 | `[F-09]` Admin Dashboard | `/api/admin` | `GET /dashboard`, CRUD `/users` |

@@ -32,7 +32,7 @@ export function errorHandler(
       success: false,
       error: {
         code: 'VALIDATION_ERROR',
-        message: 'Invalid request payload',
+        message: 'ข้อมูลที่ส่งมาไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง',
         details: err.issues.map((issue) => ({
           path: issue.path.join('.'),
           message: issue.message,
@@ -48,7 +48,7 @@ export function errorHandler(
         success: false,
         error: {
           code: 'FILE_TOO_LARGE',
-          message: `File size exceeds maximum limit of ${env.MAX_FILE_SIZE_MB} MB`,
+          message: `ขนาดไฟล์เกินกำหนดสูงสุด ${env.MAX_FILE_SIZE_MB} MB`,
         },
       });
       return;
@@ -57,7 +57,7 @@ export function errorHandler(
       success: false,
       error: {
         code: 'UPLOAD_ERROR',
-        message: err.message,
+        message: 'ไม่สามารถอัปโหลดไฟล์ได้ กรุณาลองใหม่อีกครั้ง',
       },
     });
     return;
@@ -70,7 +70,7 @@ export function errorHandler(
         success: false,
         error: {
           code: 'CONFLICT',
-          message: 'A record with this unique value already exists',
+          message: 'ข้อมูลนี้มีอยู่ในระบบแล้ว ไม่สามารถบันทึกซ้ำได้',
         },
       });
       return;
@@ -80,7 +80,7 @@ export function errorHandler(
         success: false,
         error: {
           code: 'NOT_FOUND',
-          message: 'Requested record was not found',
+          message: 'ไม่พบข้อมูลที่ต้องการ',
         },
       });
       return;
@@ -90,7 +90,18 @@ export function errorHandler(
         success: false,
         error: {
           code: 'INVALID_REFERENCE',
-          message: 'Referenced record does not exist',
+          message: 'ข้อมูลอ้างอิงไม่ถูกต้อง หรือถูกลบไปแล้ว',
+        },
+      });
+      return;
+    }
+    if (prismaErr.code === 'P2021') {
+      console.error('Missing database table (run npm run db:push):', err);
+      res.status(503).json({
+        success: false,
+        error: {
+          code: 'SCHEMA_OUT_OF_SYNC',
+          message: 'ฐานข้อมูลยังไม่ได้อัปเดตตารางล่าสุด กรุณารัน npm run db:push ใน backend',
         },
       });
       return;
@@ -102,7 +113,7 @@ export function errorHandler(
     success: false,
     error: {
       code: 'INTERNAL_ERROR',
-      message: env.NODE_ENV === 'production' ? 'Internal server error' : String(err),
+      message: 'เกิดข้อผิดพลาดในระบบ กรุณาลองใหม่อีกครั้ง',
     },
   });
 }
