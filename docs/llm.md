@@ -99,7 +99,7 @@ backend/
 │   │   ├── activities/         # [F-04] activities CRUD (planned)
 │   │   ├── calendar/           # [F-05] unified calendar feed (planned)
 │   │   ├── presets/            # [F-03/04] content preset templates (planned)
-│   │   └── pages/              # [F-07] static page `about` (implemented); members/contacts (planned)
+│   │   └── pages/              # [F-07] static pages `about`, `contacts` (implemented); members (planned)
 │   └── utils/
 │       ├── response.ts         # Standardized { success, data, meta, error } helpers
 │       └── slug.ts             # Slug generator
@@ -141,7 +141,7 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 | `polls` | `id`, `title`, `slug` (unique), `description`, `starts_at`, `ends_at`, `status` (`DRAFT`\|`PUBLISHED`\|`CLOSED`), `show_results_public`, `news_id` (nullable FK), `author_id` | `[F-05]`, `[F-06]` |
 | `poll_options` | `id`, `poll_id`, `label`, `description`, `image_url`, `display_order` | `[F-06]` |
 | `poll_votes` | `id`, `poll_id`, `option_id`, `first_name`, `last_name`, `generation`, `phone`, `created_at` (`UNIQUE(poll_id, phone)`) | `[F-06]` |
-| `site_pages` | `slug` (PK: `about`; `members`\|`contacts` planned), `title`, `banner_image_url`, `content`, `metadata` (JSONB, `about`: `events[]`), `updated_at` | `[F-07]`, `[F-08]` |
+| `site_pages` | `slug` (PK: `about`\|`contacts`; `members` planned), `title`, `banner_image_url`, `content`, `metadata` (JSONB, `about`: `events[]`; `contacts`: `name`, `address`, `phone`, `email`, `hours`, `fax`, `channels[]`, `mapEmbedUrl`), `updated_at` | `[F-07]`, `[F-08]` |
 | `committee_members` | `id`, `name`, `position`, `generation`, `image_url`, `bio`, `display_order`, `is_active` | `[F-08]` Member Page |
 
 ---
@@ -160,7 +160,7 @@ Each module under `src/modules/<name>/` follows a consistent 4-file pattern:
 | `[F-05]` Calendar *(planned)* | `/api/calendar` | `GET /?start=&end=` |
 | `[F-06]` Polls | `/api/polls` | `GET /`, `GET /:idOrSlug`, `POST /`, `PATCH /:id`, `DELETE /:id`, `POST /:id/vote` (Public), `GET /:id/votes` (Admin) |
 | `[F-03/04]` Tags & Presets | `/api/tags`, `/api/presets` | CRUD `/api/tags`, CRUD `/api/presets` |
-| `[F-07/08]` Static Pages | `/api/pages`, `/api/committee-members` | `GET/PATCH /api/pages/about` (other slugs planned), CRUD `/api/committee-members` |
+| `[F-07/08]` Static Pages | `/api/pages`, `/api/committee-members` | `GET/PATCH /api/pages/about` and `/api/pages/contacts` (`members` planned), CRUD `/api/committee-members` |
 | `[F-09]` Admin Dashboard | `/api/admin` | `GET /dashboard`, CRUD `/users` |
 | `[F-10]` Navbar | `/api/navbar` | `GET /api/navbar` |
 | Uploads | `/api/uploads` | `POST /image` (images <= 10 MB), `POST /file` (images & PDF <= 10 MB) |

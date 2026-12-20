@@ -459,12 +459,14 @@ Reusable formatting templates to help Admins draft News or Activity posts faster
 *(Note: SRS v1.4 numbers both Member Page and Contacts Page as `[F-08]`.)*
 
 ### Static Pages (`/api/pages/:slug`)
-Implemented for `about` only; `members` and `contacts` are *planned* (other slugs return `400`).
+Implemented for `about` and `contacts`; `members` is *planned* (other slugs return `400`).
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
 | `GET` | `/api/pages/about` | `Public` | Get the saved page. `404 NOT_FOUND` until it is first saved (the frontend then shows its built-in content) |
 | `PATCH` | `/api/pages/about` | `ADMIN` | Create or update `title`, `bannerImageUrl`, `content`, `metadata` (all optional) |
+| `GET` | `/api/pages/contacts` | `Public` | Same as above. Until first saved the footer shows its built-in contact details |
+| `PATCH` | `/api/pages/contacts` | `ADMIN` | Same fields; `metadata` has the contacts shape below |
 
 **Example `PATCH /api/pages/about`**
 ```json
@@ -487,22 +489,28 @@ Implemented for `about` only; `members` and `contacts` are *planned* (other slug
 - `metadata` is replaced as a whole. The response is the saved row (`slug`, `title`, `bannerImageUrl`, `content`, `metadata`, `updatedAt`).
 - An image used by this page cannot be deleted from the Media Library (`409 CONFLICT`).
 
-**Example `PATCH /api/pages/contacts`** *(planned)*
+**Example `PATCH /api/pages/contacts`**
 ```json
 {
-  "title": "ติดต่อชมรมศิษย์เก่า",
   "bannerImageUrl": "/uploads/contacts-banner.jpg",
-  "content": "ช่องทางการติดต่อและแจ้งข่าวสาร",
   "metadata": {
+    "name": "สมาคมศิษย์เก่าโรงเรียนพรหมานุสรณ์จังหวัดเพชรบุรี",
+    "address": "278 ถนนบันไดอิฐ ...",
+    "phone": "032-425-070",
+    "email": "info@promma.ac.th",
+    "hours": "จันทร์–ศุกร์ 08:30–16:30 น.",
+    "fax": "",
     "channels": [
-      { "type": "facebook", "label": "Facebook Page", "value": "https://facebook.com/..." },
-      { "type": "line", "label": "Line Official", "value": "@promma-alumni" },
-      { "type": "phone", "label": "โทรศัพท์", "value": "032-xxx-xxx" },
-      { "type": "email", "label": "อีเมล", "value": "contact@promma-alumni.org" }
-    ]
+      { "id": "facebook", "name": "Facebook", "url": "facebook.com/promma.alumni", "enabled": true }
+    ],
+    "mapEmbedUrl": "https://www.google.com/maps/embed?pb=..."
   }
 }
 ```
+- `metadata` is replaced as a whole and every field above must be sent.
+- `name` (max 200), `address` (max 500), `phone` (max 50) and `email` (valid address) are required; `hours` and `fax` may be empty.
+- `channels`: up to 20. `name` is required; `url` is empty or a web address (`http`/`https` or no scheme); an enabled channel needs a `url`.
+- `mapEmbedUrl` is empty or starts with `https://www.google.com/maps/embed`.
 
 ### Committee Members (`/api/committee-members`)
 Powers the structured list of President (ประธาน), Vice President (รองประธาน), Treasurer (เหรัญญิก), and Committee members (คณะกรรมการ) on the Member Page (`[F-08]`).

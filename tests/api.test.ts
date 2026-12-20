@@ -651,6 +651,53 @@ describe('Promma Alumni Backend — E2E API Test Suite', () => {
     }
   });
 
+  it('Pages: validates and saves the contacts page', async () => {
+    const before = await prisma.sitePage.findUnique({ where: { slug: 'contacts' } });
+    try {
+      const patch = (cookie: string | undefined, metadata: unknown) =>
+        apiFetch('/api/pages/contacts', {
+          method: 'PATCH',
+          cookie,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ metadata }),
+        });
+      const channel = { id: 'facebook', name: 'Facebook', url: 'facebook.com/x', enabled: true };
+      const metadata = {
+        name: 'Alumni',
+        address: 'Phetchaburi',
+        phone: '032-000-000',
+        email: 'info@example.com',
+        hours: '',
+        fax: '',
+        channels: [channel],
+        mapEmbedUrl: 'https://www.google.com/maps/embed?pb=1',
+      };
+      const invalid = [
+        { ...metadata, name: ' ' },
+        { ...metadata, email: 'bad' },
+        { ...metadata, channels: [{ ...channel, url: 'javascript:alert(1)' }] },
+        { ...metadata, channels: [{ ...channel, url: '' }] },
+        { ...metadata, mapEmbedUrl: 'https://example.com/map' },
+      ];
+
+      assert.equal((await patch(undefined, metadata)).status, 401);
+      assert.equal((await patch(userCookie, metadata)).status, 403);
+      for (const item of invalid) {
+        assert.equal((await patch(adminCookie, item)).status, 400);
+      }
+
+      assert.equal((await patch(adminCookie, metadata)).status, 200);
+      const got = await apiFetch('/api/pages/contacts');
+      assert.equal(got.status, 200);
+      assert.deepEqual(got.body.data.metadata, metadata);
+    } finally {
+      await prisma.sitePage.deleteMany({ where: { slug: 'contacts' } });
+      if (before) {
+        await prisma.sitePage.create({ data: { ...before, metadata: before.metadata ?? undefined } });
+      }
+    }
+  });
+
   // ---------------------------------------------------------------------------
   // 7. Logout
   // ---------------------------------------------------------------------------

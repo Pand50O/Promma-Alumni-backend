@@ -3,7 +3,7 @@ import { UserRole } from '../../../generated/prisma/enums';
 import { authenticate, requireRole } from '../../middlewares/auth.middleware';
 import { validate } from '../../middlewares/validate.middleware';
 import { pagesController } from './pages.controller';
-import { pageSlugParamSchema, updatePageSchema } from './pages.schema';
+import { pageSlugParamSchema, updatePageSchemas, type PageSlug } from './pages.schema';
 
 const router = Router();
 
@@ -12,7 +12,8 @@ router.patch(
   '/:slug',
   authenticate,
   requireRole(UserRole.ADMIN),
-  validate(updatePageSchema),
+  validate(pageSlugParamSchema),
+  (req, res, next) => validate(updatePageSchemas[req.params.slug as PageSlug])(req, res, next),
   pagesController.update
 );
 

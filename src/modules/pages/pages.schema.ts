@@ -35,21 +35,68 @@ const aboutMetadata = z.object({
     .max(50),
 });
 
-// รองรับเฉพาะ about ก่อน (members / contacts ยังไม่ได้ทำ)
-const pageParams = z.object({ slug: z.literal('about') });
+/** รับเฉพาะที่อยู่เว็บ (ใส่หรือไม่ใส่ http/https ก็ได้) เพื่อกันลิงก์ javascript: ในหน้าสาธารณะ */
+const webAddress = z
+  .string()
+  .trim()
+  .max(500)
+  .regex(/^$|^(https?:\/\/)?[\w-]+(\.[\w-]+)+([/?#]\S*)?$/i, 'Link must be a web address');
+
+const contactChannel = z
+  .object({
+    id: z.string().trim().min(1).max(50),
+    name: z.string().trim().min(1).max(100),
+    url: webAddress,
+    enabled: z.boolean(),
+  })
+  .refine((channel) => !channel.enabled || channel.url !== '', {
+    message: 'An enabled channel needs a link',
+    path: ['url'],
+  });
+
+const contactsMetadata = z.object({
+  name: z.string().trim().min(1).max(200),
+  address: z.string().trim().min(1).max(500),
+  phone: z.string().trim().min(1).max(50),
+  email: z.string().trim().max(200).email(),
+  hours: z.string().trim().max(200),
+  fax: z.string().trim().max(50),
+  channels: z.array(contactChannel).max(20),
+  mapEmbedUrl: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine(
+      (url) => url === '' || url.startsWith('https://www.google.com/maps/embed'),
+      'Map link must be a Google Maps embed URL'
+    ),
+});
+
+// members ยังไม่ได้ทำ
+const pageParams = z.object({ slug: z.enum(['about', 'contacts']) });
+
+export type PageSlug = z.infer<typeof pageParams>['slug'];
+
+const pageFields = {
+  title: z.string().trim().min(1).max(200).optional(),
+  bannerImageUrl: urlOrUploadPath.nullable().optional(),
+  content: z.string().max(20000).nullable().optional(),
+};
+
+const aboutBody = z.object({ ...pageFields, metadata: aboutMetadata.optional() });
+const contactsBody = z.object({ ...pageFields, metadata: contactsMetadata.optional() });
 
 export const pageSlugParamSchema = z.object({
   params: pageParams,
 });
 
-export const updatePageSchema = z.object({
-  params: pageParams,
-  body: z.object({
-    title: z.string().trim().min(1).max(200).optional(),
-    bannerImageUrl: urlOrUploadPath.nullable().optional(),
-    content: z.string().max(20000).nullable().optional(),
-    metadata: aboutMetadata.optional(),
-  }),
-});
+/** แต่ละหน้ามี metadata คนละรูปแบบ จึงเลือก schema ตาม slug */
+export const updatePageSchemas = {
+  about: z.object({ body: aboutBody }),
+  contacts: z.object({ body: contactsBody }),
+} satisfies Record<PageSlug, z.ZodTypeAny>;
 
-export type UpdatePageInput = z.infer<typeof updatePageSchema>['body'];
+/** ใช้สร้างเอกสาร OpenAPI */
+export const updatePageBodySchema = z.union([aboutBody, contactsBody]);
+
+export type UpdatePageInput = z.infer<typeof updatePageBodySchema>;
