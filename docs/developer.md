@@ -152,11 +152,18 @@ Start PostgreSQL locally:
 docker compose up -d db
 ```
 
-Run migrations & seed initial data (Admin account, default tags, initial `about` / `members` / `contacts` pages):
+Run migrations & seed initial data (admin/alumni accounts and committee members; static pages are not seeded):
 ```bash
 npm run db:migrate
 npm run db:seed
 ```
+
+> **Database created earlier with `db:push`?** It already has the poll tables, so mark that migration as applied once, then apply the rest. Back up the database first.
+> ```bash
+> npx prisma migrate resolve --applied 20261220070000_add_polls
+> npm run db:deploy
+> ```
+> If `migrate status` shows earlier migrations as not applied either, resolve those the same way (only for tables that already exist). Do not accept a database reset unless you want to lose the data.
 
 Start the Express dev server with hot-reload:
 ```bash

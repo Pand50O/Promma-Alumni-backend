@@ -459,28 +459,35 @@ Reusable formatting templates to help Admins draft News or Activity posts faster
 *(Note: SRS v1.4 numbers both Member Page and Contacts Page as `[F-08]`.)*
 
 ### Static Pages (`/api/pages/:slug`)
-Supported slugs: `about`, `members`, `contacts`.
+Implemented for `about` only; `members` and `contacts` are *planned* (other slugs return `400`).
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
-| `GET` | `/api/pages/:slug` | `Public` | Get page title, banner image, content, and structured metadata |
-| `PATCH` | `/api/pages/:slug` | `ADMIN` | Update page title, `bannerImageUrl`, `content`, or `metadata` |
+| `GET` | `/api/pages/about` | `Public` | Get the saved page. `404 NOT_FOUND` until it is first saved (the frontend then shows its built-in content) |
+| `PATCH` | `/api/pages/about` | `ADMIN` | Create or update `title`, `bannerImageUrl`, `content`, `metadata` (all optional) |
 
 **Example `PATCH /api/pages/about`**
 ```json
 {
-  "title": "เกี่ยวกับชมรมศิษย์เก่าโรงเรียนพรหมานุสรณ์",
   "bannerImageUrl": "/uploads/about-banner.jpg",
-  "content": "ความเป็นมาและวัตถุประสงค์ของชมรม...",
   "metadata": {
-    "foundedDate": "2540-01-15",
-    "objectives": ["ส่งเสริมความสามัคคี", "สนับสนุนการศึกษาโรงเรียน"],
-    "duties": ["จัดกิจกรรมศิษย์เก่าประจำปี"]
+    "events": [
+      {
+        "year": "2528",
+        "title": "จุดเริ่มต้นของการรวมตัว",
+        "html": "<p>ศิษย์เก่าต่างรุ่นเริ่มนัดพบกัน...</p>",
+        "imageUrl": "/uploads/about-2528.jpg"
+      }
+    ]
   }
 }
 ```
+- `metadata.events`: up to 50 items. `year` is 4 digits, `title` max 200, `imageUrl` is nullable.
+- `html` is sanitized to `p`, `strong`, `em`, `br` (no attributes); its plain text must be 1-1500 characters.
+- `metadata` is replaced as a whole. The response is the saved row (`slug`, `title`, `bannerImageUrl`, `content`, `metadata`, `updatedAt`).
+- An image used by this page cannot be deleted from the Media Library (`409 CONFLICT`).
 
-**Example `PATCH /api/pages/contacts`**
+**Example `PATCH /api/pages/contacts`** *(planned)*
 ```json
 {
   "title": "ติดต่อชมรมศิษย์เก่า",
@@ -587,7 +594,7 @@ Uploads an attachment (Image or PDF) for News (`[F-03]`) or Activities (`[F-04]`
 | --- | --- | --- | --- |
 | `GET` | `/api/media` | `ADMIN` | List uploaded images & PDFs (`?q=`, `?fileType=IMAGE\|PDF`, `?newsId=`, pagination) |
 | `PATCH` | `/api/media/:id` | `ADMIN` | Rename media asset `title` |
-| `DELETE` | `/api/media/:id` | `ADMIN` | Delete media asset (`409 CONFLICT` if currently used by a Banner) |
+| `DELETE` | `/api/media/:id` | `ADMIN` | Delete media asset (`409 CONFLICT` if currently used by a Banner, Popup, News, Poll or the About page) |
 
 ---
 

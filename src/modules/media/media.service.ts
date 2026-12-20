@@ -109,7 +109,7 @@ export const mediaService = {
       throw new AppError(404, 'NOT_FOUND', 'ไม่พบไฟล์นี้ในคลังภาพ');
     }
 
-    const [usedByBannerCount, usedByPopupCount, usedInNews, usedInPoll] = await Promise.all([
+    const [usedByBannerCount, usedByPopupCount, usedInNews, usedInPoll, sitePages] = await Promise.all([
       prisma.banner.count({ where: { mediaId: id } }),
       prisma.popup.count({ where: { mediaId: id } }),
       prisma.news.findMany({
@@ -132,6 +132,7 @@ export const mediaService = {
           if (err?.code === 'P2021') return null;
           throw err;
         }),
+      prisma.sitePage.findMany({ select: { bannerImageUrl: true, metadata: true } }),
     ]);
 
     if (usedByBannerCount > 0 || usedByPopupCount > 0) {
@@ -156,6 +157,19 @@ export const mediaService = {
         409,
         'CONFLICT',
         `ไม่สามารถลบรูปนี้ได้ เนื่องจากกำลังใช้งานอยู่ในโหวต "${usedInPoll.poll.title}" กรุณาแก้ไขตัวเลือกโหวตก่อนแล้วค่อยลบจากคลังภาพ`
+      );
+    }
+
+    const usedInPage = sitePages.some(
+      (page) =>
+        page.bannerImageUrl === asset.fileUrl ||
+        JSON.stringify(page.metadata).includes(`"${asset.fileUrl}"`)
+    );
+    if (usedInPage) {
+      throw new AppError(
+        409,
+        'CONFLICT',
+        'ไม่สามารถลบรูปนี้ได้ เนื่องจากกำลังใช้งานอยู่ในหน้าเกี่ยวกับสมาคม กรุณาเปลี่ยนรูปในหน้านั้นก่อนแล้วจึงลบจากคลังภาพ'
       );
     }
 

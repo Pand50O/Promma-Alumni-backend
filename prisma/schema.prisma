@@ -275,3 +275,14 @@ model CommitteeMember {
   @@index([isActive, displayOrder])
   @@map("committee_members")
 }
+
+model SitePage {
+  slug           String   @id @db.VarChar(50)
+  title          String   @db.VarChar(200)
+  bannerImageUrl String?  @map("banner_image_url") @db.VarChar(500)
+  content        String?  @db.Text
+  metadata       Json?
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  @@map("site_pages")
+}

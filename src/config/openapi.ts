@@ -40,6 +40,7 @@ import {
   newsIdParamSchema,
   updateNewsSchema,
 } from '../modules/news/news.schema';
+import { pageSlugParamSchema, updatePageSchema } from '../modules/pages/pages.schema';
 import {
   createPollSchema,
   listPollsSchema,
@@ -128,6 +129,7 @@ export const openApiDocument = createDocument({
     { name: 'Banners', description: '[F-02] Home Page banners selected from Media Library (ordered 1, 2, ...)' },
     { name: 'Popups', description: '[F-02] Home Page welcome popup slides selected from Media Library (ordered 1, 2, ...)' },
     { name: 'Committee Members', description: '[F-08] Member Page committee list' },
+    { name: 'Pages', description: '[F-07] Static page content (about)' },
     { name: 'Featured News', description: '[F-02] Home Page primary & secondary featured news' },
     { name: 'News', description: '[F-03] News articles (DRAFT / PUBLISHED / SCHEDULED) with tags & PDF attachments' },
     { name: 'Polls', description: '[F-06] Public voting / polls (1 vote per phone per poll, with option images & voter identity)' },
@@ -498,6 +500,28 @@ export const openApiDocument = createDocument({
     },
 
     // --- Committee Members ---
+    '/api/pages/{slug}': {
+      get: {
+        tags: ['Pages'],
+        summary: 'Get static page content',
+        requestParams: { path: pageSlugParamSchema.shape.params },
+        responses: {
+          '200': { description: 'Page content' },
+          '404': { description: 'Page has not been saved yet' },
+        },
+      },
+      patch: {
+        tags: ['Pages'],
+        summary: 'Create or update static page content — Admin only',
+        security: cookieAuthSecurity,
+        requestParams: { path: updatePageSchema.shape.params },
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: updatePageSchema.shape.body } },
+        },
+        responses: { '200': { description: 'Page saved' } },
+      },
+    },
     '/api/committee-members': {
       get: {
         tags: ['Committee Members'],

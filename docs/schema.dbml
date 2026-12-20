@@ -183,6 +183,15 @@ Table committee_members {
   updated_at timestamp [not null, default: `now()`]
 }
 
+Table site_pages {
+  slug varchar(50) [pk]
+  title varchar(200) [not null]
+  banner_image_url varchar(500)
+  content text
+  metadata jsonb
+  updated_at timestamp [not null]
+}
+
 // Relationships
 Ref: news.author_id > users.id
 Ref: media_assets.news_id > news.id [delete: set null]

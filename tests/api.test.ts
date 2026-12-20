@@ -588,6 +588,70 @@ describe('Promma Alumni Backend — E2E API Test Suite', () => {
   });
 
   // ---------------------------------------------------------------------------
+  // Static Pages ([F-07])
+  // ---------------------------------------------------------------------------
+  it('Pages: admin-only upsert of about page, sanitizes story HTML, protects used images', async () => {
+    const before = await prisma.sitePage.findUnique({ where: { slug: 'about' } });
+    try {
+      const form = new FormData();
+      form.append('file', new Blob([SAMPLE_PNG], { type: 'image/png' }), `${RUN_TAG}-about.png`);
+      const upload = await apiFetch('/api/uploads/image', {
+        method: 'POST',
+        cookie: adminCookie,
+        body: form,
+      });
+      assert.equal(upload.status, 201);
+      created.mediaIds.push(upload.body.data.id);
+      created.uploadUrls.push(upload.body.data.url);
+
+      const patch = (cookie: string | undefined, body: unknown, slug = 'about') =>
+        apiFetch(`/api/pages/${slug}`, {
+          method: 'PATCH',
+          cookie,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      const event = {
+        year: '2528',
+        title: 'Start',
+        html: '<p onclick="x()"><strong>Hello</strong><script>alert(1)</script></p>',
+        imageUrl: upload.body.data.url,
+      };
+      const body = { bannerImageUrl: null, metadata: { events: [event] } };
+
+      assert.equal((await patch(undefined, body)).status, 401);
+      assert.equal((await patch(userCookie, body)).status, 403);
+      assert.equal((await patch(adminCookie, body, 'unknown')).status, 400);
+      assert.equal(
+        (await patch(adminCookie, { metadata: { events: [{ ...event, year: '25' }] } })).status,
+        400
+      );
+      assert.equal(
+        (await patch(adminCookie, { metadata: { events: [{ ...event, html: '<p></p>' }] } })).status,
+        400
+      );
+
+      const saved = await patch(adminCookie, body);
+      assert.equal(saved.status, 200);
+
+      const got = await apiFetch('/api/pages/about');
+      assert.equal(got.status, 200);
+      assert.equal(got.body.data.metadata.events[0].html, '<p><strong>Hello</strong></p>');
+
+      const blocked = await apiFetch(`/api/media/${upload.body.data.id}`, {
+        method: 'DELETE',
+        cookie: adminCookie,
+      });
+      assert.equal(blocked.status, 409);
+    } finally {
+      await prisma.sitePage.deleteMany({ where: { slug: 'about' } });
+      if (before) {
+        await prisma.sitePage.create({ data: { ...before, metadata: before.metadata ?? undefined } });
+      }
+    }
+  });
+
+  // ---------------------------------------------------------------------------
   // 7. Logout
   // ---------------------------------------------------------------------------
   it('Auth: POST /api/auth/logout clears cookie', async () => {
