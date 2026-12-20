@@ -198,12 +198,26 @@ export const pollsService = {
         throw new AppError(400, 'VALIDATION_ERROR', 'ตัวเลือกที่เลือกไม่ถูกต้อง');
       }
 
-      const existingVote = await tx.pollVote.findUnique({
-        where: { pollId_phone: { pollId, phone: input.phone } },
-        select: { id: true },
-      });
+      const normalizedFirstName = input.firstName.trim().replace(/\s+/g, ' ');
+      const normalizedLastName = input.lastName.trim().replace(/\s+/g, ' ');
+      const normalizedGeneration = input.generation.trim().replace(/\s+/g, ' ');
 
-      if (existingVote) {
+      const [existingByPhone, existingByName] = await Promise.all([
+        tx.pollVote.findUnique({
+          where: { pollId_phone: { pollId, phone: input.phone } },
+          select: { id: true },
+        }),
+        tx.pollVote.findFirst({
+          where: {
+            pollId,
+            firstName: { equals: normalizedFirstName, mode: 'insensitive' },
+            lastName: { equals: normalizedLastName, mode: 'insensitive' },
+          },
+          select: { id: true },
+        }),
+      ]);
+
+      if (existingByPhone) {
         throw new AppError(
           409,
           'ALREADY_VOTED',
@@ -211,13 +225,21 @@ export const pollsService = {
         );
       }
 
+      if (existingByName) {
+        throw new AppError(
+          409,
+          'ALREADY_VOTED_NAME',
+          'ชื่อ-นามสกุลนี้ได้ส่งคำตอบในหัวข้อโหวตนี้ไปแล้ว (1 คน ต่อ 1 เสียง)'
+        );
+      }
+
       await tx.pollVote.create({
         data: {
           pollId,
           optionId: input.optionId,
-          firstName: input.firstName,
-          lastName: input.lastName,
-          generation: input.generation,
+          firstName: normalizedFirstName,
+          lastName: normalizedLastName,
+          generation: normalizedGeneration,
           phone: input.phone,
         },
       });

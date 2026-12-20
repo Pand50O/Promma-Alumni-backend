@@ -167,6 +167,7 @@ Table poll_votes {
 
   indexes {
     (poll_id, phone) [unique]
+    (poll_id, first_name, last_name) [unique]
   }
 }
 

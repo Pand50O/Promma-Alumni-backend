@@ -31,6 +31,7 @@ export function createApp() {
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
+      hsts: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
     })
   );
   app.use(

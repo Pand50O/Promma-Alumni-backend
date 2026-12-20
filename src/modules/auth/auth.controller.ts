@@ -7,10 +7,14 @@ import { authService } from './auth.service';
 
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
+function isCookieSecure(): boolean {
+  return env.COOKIE_SECURE ?? env.NODE_ENV === 'production';
+}
+
 function getAuthCookieOptions(): CookieOptions {
   return {
     httpOnly: true,
-    secure: env.NODE_ENV === 'production',
+    secure: isCookieSecure(),
     sameSite: 'lax',
     path: '/',
     maxAge: COOKIE_MAX_AGE_MS,
@@ -27,7 +31,7 @@ export const authController = {
   async logout(_req: Request, res: Response) {
     res.clearCookie(AUTH_COOKIE_NAME, {
       httpOnly: true,
-      secure: env.NODE_ENV === 'production',
+      secure: isCookieSecure(),
       sameSite: 'lax',
       path: '/',
     });

@@ -256,6 +256,7 @@ model PollVote {
   option PollOption @relation(fields: [optionId], references: [id], onDelete: Cascade)
 
   @@unique([pollId, phone])
+  @@unique([pollId, firstName, lastName])
   @@index([pollId, optionId])
   @@map("poll_votes")
 }
