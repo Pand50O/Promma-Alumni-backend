@@ -72,8 +72,7 @@ const contactsMetadata = z.object({
     ),
 });
 
-// members ยังไม่ได้ทำ
-const pageParams = z.object({ slug: z.enum(['about', 'contacts']) });
+const pageParams = z.object({ slug: z.enum(['about', 'contacts', 'members']) });
 
 export type PageSlug = z.infer<typeof pageParams>['slug'];
 
@@ -85,6 +84,8 @@ const pageFields = {
 
 const aboutBody = z.object({ ...pageFields, metadata: aboutMetadata.optional() });
 const contactsBody = z.object({ ...pageFields, metadata: contactsMetadata.optional() });
+// หน้าคณะกรรมการไม่มี metadata รายชื่ออยู่ที่ /api/committee-members
+const membersBody = z.object(pageFields);
 
 export const pageSlugParamSchema = z.object({
   params: pageParams,
@@ -94,9 +95,10 @@ export const pageSlugParamSchema = z.object({
 export const updatePageSchemas = {
   about: z.object({ body: aboutBody }),
   contacts: z.object({ body: contactsBody }),
+  members: z.object({ body: membersBody }),
 } satisfies Record<PageSlug, z.ZodTypeAny>;
 
 /** ใช้สร้างเอกสาร OpenAPI */
-export const updatePageBodySchema = z.union([aboutBody, contactsBody]);
+export const updatePageBodySchema = z.union([aboutBody, contactsBody, membersBody]);
 
 export type UpdatePageInput = z.infer<typeof updatePageBodySchema>;

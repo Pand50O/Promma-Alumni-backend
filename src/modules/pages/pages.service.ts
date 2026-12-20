@@ -5,6 +5,7 @@ import type { UpdatePageInput } from './pages.schema';
 const DEFAULT_TITLES: Record<string, string> = {
   about: 'ความเป็นมาของสมาคม',
   contacts: 'ติดต่อเรา',
+  members: 'คณะกรรมการบริหาร',
 };
 
 export const pagesService = {

@@ -698,6 +698,34 @@ describe('Promma Alumni Backend — E2E API Test Suite', () => {
     }
   });
 
+  it('Pages: saves the members page banner', async () => {
+    const before = await prisma.sitePage.findUnique({ where: { slug: 'members' } });
+    try {
+      const patch = (cookie: string | undefined, body: unknown) =>
+        apiFetch('/api/pages/members', {
+          method: 'PATCH',
+          cookie,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+      const body = { bannerImageUrl: '/uploads/members-banner.png' };
+
+      assert.equal((await patch(undefined, body)).status, 401);
+      assert.equal((await patch(userCookie, body)).status, 403);
+      assert.equal((await patch(adminCookie, { bannerImageUrl: '' })).status, 400);
+
+      assert.equal((await patch(adminCookie, body)).status, 200);
+      const got = await apiFetch('/api/pages/members');
+      assert.equal(got.status, 200);
+      assert.equal(got.body.data.bannerImageUrl, body.bannerImageUrl);
+    } finally {
+      await prisma.sitePage.deleteMany({ where: { slug: 'members' } });
+      if (before) {
+        await prisma.sitePage.create({ data: { ...before, metadata: before.metadata ?? undefined } });
+      }
+    }
+  });
+
   // ---------------------------------------------------------------------------
   // 7. Logout
   // ---------------------------------------------------------------------------

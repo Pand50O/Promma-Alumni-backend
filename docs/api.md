@@ -459,7 +459,7 @@ Reusable formatting templates to help Admins draft News or Activity posts faster
 *(Note: SRS v1.4 numbers both Member Page and Contacts Page as `[F-08]`.)*
 
 ### Static Pages (`/api/pages/:slug`)
-Implemented for `about` and `contacts`; `members` is *planned* (other slugs return `400`).
+Implemented for `about`, `contacts` and `members` (other slugs return `400`).
 
 | Method | Path | Access | Description |
 | --- | --- | --- | --- |
@@ -467,6 +467,8 @@ Implemented for `about` and `contacts`; `members` is *planned* (other slugs retu
 | `PATCH` | `/api/pages/about` | `ADMIN` | Create or update `title`, `bannerImageUrl`, `content`, `metadata` (all optional) |
 | `GET` | `/api/pages/contacts` | `Public` | Same as above. Until first saved the footer shows its built-in contact details |
 | `PATCH` | `/api/pages/contacts` | `ADMIN` | Same fields; `metadata` has the contacts shape below |
+| `GET` | `/api/pages/members` | `Public` | Committee page header. Until first saved the frontend shows its built-in banner |
+| `PATCH` | `/api/pages/members` | `ADMIN` | `title`, `bannerImageUrl`, `content` (no `metadata`; the member list comes from `/api/committee-members`) |
 
 **Example `PATCH /api/pages/about`**
 ```json
