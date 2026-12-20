@@ -175,12 +175,14 @@ model Banner {
 
 model FeaturedNews {
   id           Int      @id @default(autoincrement())
-  newsId       Int      @unique @map("news_id")
+  newsId       Int?     @unique @map("news_id")
+  pollId       Int?     @unique @map("poll_id")
   displayOrder Int      @map("display_order")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
-  news News @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  news News? @relation(fields: [newsId], references: [id], onDelete: Cascade)
+  poll Poll? @relation(fields: [pollId], references: [id], onDelete: Cascade)
 
   @@index([displayOrder])
   @@map("featured_news")
@@ -217,10 +219,11 @@ model Poll {
   createdAt         DateTime   @default(now()) @map("created_at")
   updatedAt         DateTime   @updatedAt @map("updated_at")
 
-  author  User         @relation(fields: [authorId], references: [id])
-  news    News?        @relation(fields: [newsId], references: [id], onDelete: SetNull)
-  options PollOption[]
-  votes   PollVote[]
+  author       User          @relation(fields: [authorId], references: [id])
+  news         News?         @relation(fields: [newsId], references: [id], onDelete: SetNull)
+  options      PollOption[]
+  votes        PollVote[]
+  featuredNews FeaturedNews?
 
   @@index([status, startsAt, endsAt])
   @@map("polls")

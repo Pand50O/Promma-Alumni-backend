@@ -9,10 +9,15 @@ export const availableFeaturedNewsSchema = z.object({
 });
 
 export const addFeaturedNewsSchema = z.object({
-  body: z.object({
-    newsId: z.number().int().positive(),
-    displayOrder: z.number().int().min(1).optional(),
-  }),
+  body: z
+    .object({
+      newsId: z.number().int().positive().optional(),
+      pollId: z.number().int().positive().optional(),
+      displayOrder: z.number().int().min(1).optional(),
+    })
+    .refine((d) => Boolean(d.newsId) !== Boolean(d.pollId), {
+      message: 'Provide exactly one of newsId or pollId',
+    }),
 });
 
 export const reorderFeaturedNewsSchema = z.object({

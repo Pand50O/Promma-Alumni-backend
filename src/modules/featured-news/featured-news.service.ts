@@ -1,5 +1,5 @@
 import type { Prisma } from '../../../generated/prisma/client';
-import { NewsStatus } from '../../../generated/prisma/enums';
+import { NewsStatus, PollStatus } from '../../../generated/prisma/enums';
 import { prisma } from '../../config/prisma';
 import { AppError, buildPaginationMeta } from '../../utils/response';
 import type {
@@ -19,16 +19,83 @@ const featuredNewsInclude = {
       status: true,
       publishedAt: true,
       createdAt: true,
+      tags: {
+        select: {
+          tag: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              color: true,
+            },
+          },
+        },
+      },
+    },
+  },
+  poll: {
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      description: true,
+      status: true,
+      startsAt: true,
+      endsAt: true,
+      createdAt: true,
+      options: {
+        orderBy: { displayOrder: 'asc' as const },
+        take: 1,
+        select: {
+          imageUrl: true,
+        },
+      },
     },
   },
 } satisfies Prisma.FeaturedNewsInclude;
 
-function formatFeaturedItem<T extends { displayOrder: number }>(item: T) {
+type FeaturedNewsWithRelations = Prisma.FeaturedNewsGetPayload<{
+  include: typeof featuredNewsInclude;
+}>;
+
+function formatFeaturedItem(item: FeaturedNewsWithRelations) {
   const isPrimary = item.displayOrder === 1;
   return {
-    ...item,
+    id: item.id,
+    newsId: item.newsId,
+    pollId: item.pollId,
+    itemType: item.pollId ? ('POLL' as const) : ('NEWS' as const),
+    displayOrder: item.displayOrder,
+    createdAt: item.createdAt,
+    updatedAt: item.updatedAt,
     slotType: isPrimary ? ('PRIMARY' as const) : ('SECONDARY' as const),
     secondaryRank: isPrimary ? null : item.displayOrder - 1,
+    news: item.news
+      ? {
+          id: item.news.id,
+          title: item.news.title,
+          slug: item.news.slug,
+          summary: item.news.summary,
+          coverImageUrl: item.news.coverImageUrl,
+          status: item.news.status,
+          publishedAt: item.news.publishedAt,
+          createdAt: item.news.createdAt,
+          tags: item.news.tags.map((nt) => nt.tag),
+        }
+      : null,
+    poll: item.poll
+      ? {
+          id: item.poll.id,
+          title: item.poll.title,
+          slug: item.poll.slug,
+          description: item.poll.description,
+          status: item.poll.status,
+          startsAt: item.poll.startsAt,
+          endsAt: item.poll.endsAt,
+          createdAt: item.poll.createdAt,
+          coverImageUrl: item.poll.options[0]?.imageUrl ?? null,
+        }
+      : null,
   };
 }
 
@@ -39,12 +106,21 @@ export const featuredNewsService = {
       where: isAdmin
         ? undefined
         : {
-            news: {
-              OR: [
-                { status: NewsStatus.PUBLISHED },
-                { status: NewsStatus.SCHEDULED, publishedAt: { lte: now } },
-              ],
-            },
+            OR: [
+              {
+                news: {
+                  OR: [
+                    { status: NewsStatus.PUBLISHED },
+                    { status: NewsStatus.SCHEDULED, publishedAt: { lte: now } },
+                  ],
+                },
+              },
+              {
+                poll: {
+                  status: { in: [PollStatus.PUBLISHED, PollStatus.CLOSED] },
+                },
+              },
+            ],
           },
       orderBy: { displayOrder: 'asc' },
       include: featuredNewsInclude,
@@ -81,6 +157,11 @@ export const featuredNewsService = {
           status: true,
           publishedAt: true,
           createdAt: true,
+          tags: {
+            select: {
+              tag: { select: { id: true, name: true, slug: true, color: true } },
+            },
+          },
         },
         orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
         skip,
@@ -90,26 +171,47 @@ export const featuredNewsService = {
     ]);
 
     return {
-      items,
+      items: items.map((n) => ({
+        ...n,
+        tags: n.tags.map((nt) => nt.tag),
+      })),
       meta: buildPaginationMeta(query.page, query.limit, total),
     };
   },
 
   async add(input: AddFeaturedNewsInput) {
-    const news = await prisma.news.findUnique({
-      where: { id: input.newsId },
-      select: { id: true },
-    });
-    if (!news) {
-      throw new AppError(404, 'NOT_FOUND', 'News article not found');
-    }
+    if (input.newsId) {
+      const news = await prisma.news.findUnique({
+        where: { id: input.newsId },
+        select: { id: true },
+      });
+      if (!news) {
+        throw new AppError(404, 'NOT_FOUND', 'ไม่พบข่าวสารที่เลือก');
+      }
 
-    const existing = await prisma.featuredNews.findUnique({
-      where: { newsId: input.newsId },
-      select: { id: true },
-    });
-    if (existing) {
-      throw new AppError(409, 'CONFLICT', 'This news article is already selected as featured news');
+      const existing = await prisma.featuredNews.findUnique({
+        where: { newsId: input.newsId },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new AppError(409, 'CONFLICT', 'ข่าวนี้ถูกเลือกเป็นข่าวเด่น/ข่าวรองแล้ว');
+      }
+    } else if (input.pollId) {
+      const poll = await prisma.poll.findUnique({
+        where: { id: input.pollId },
+        select: { id: true },
+      });
+      if (!poll) {
+        throw new AppError(404, 'NOT_FOUND', 'ไม่พบกิจกรรมโหวตที่เลือก');
+      }
+
+      const existing = await prisma.featuredNews.findUnique({
+        where: { pollId: input.pollId },
+        select: { id: true },
+      });
+      if (existing) {
+        throw new AppError(409, 'CONFLICT', 'กิจกรรมโหวตนี้ถูกเลือกเป็นข่าวเด่น/ข่าวรองแล้ว');
+      }
     }
 
     let displayOrder = input.displayOrder;
@@ -120,7 +222,8 @@ export const featuredNewsService = {
 
     const created = await prisma.featuredNews.create({
       data: {
-        newsId: input.newsId,
+        newsId: input.newsId ?? null,
+        pollId: input.pollId ?? null,
         displayOrder,
       },
       include: featuredNewsInclude,
